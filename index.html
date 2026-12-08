@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Визуализатор алгоритмов</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="graph.css">
+</head>
+<body>
+<header>
+  <h1>Визуализатор алгоритмов</h1>
+  <nav id="tabs">
+    <a href="#recursion">Рекурсия</a>
+    <a href="#sort">Сортировка</a>
+    <a href="#search">Поиск</a>
+    <a href="#graph">Графы</a>
+  </nav>
+
+  <div class="bar tab" data-tab="recursion">
+    <label>Алгоритм <select id="ralgo"></select></label>
+    <label><span id="rplabel">n</span> <input type="range" id="rparam"> <b id="rpv"></b></label>
+    <label id="rowrap">Действие <select id="rorder"></select></label>
+    <label id="roptwrap"><input type="checkbox" id="ropt"> <span id="roptlabel"></span></label>
+  </div>
+
+  <div class="bar tab" data-tab="sort" hidden>
+    <label>Алгоритм <select id="salgo"></select></label>
+    <label>Данные
+      <select id="sdata">
+        <option value="rnd">случайные</option>
+        <option value="rev">в обратном порядке</option>
+        <option value="sorted">уже отсортированные</option>
+        <option value="near">почти отсортированные</option>
+      </select>
+    </label>
+    <label>Размер <input type="range" id="ssize" min="5" max="40" value="20"></label>
+    <button id="sshuffle">Перемешать</button>
+  </div>
+
+  <div class="bar tab" data-tab="search" hidden>
+    <label>Алгоритм <select id="qalgo"></select></label>
+    <label>Искать число <input type="number" id="qx"></label>
+    <button id="qnew">Новый массив</button>
+  </div>
+
+  <div class="bar tab" data-tab="graph" hidden>
+    <label>Алгоритм <select id="galgo"></select></label>
+    <button id="gclear">Очистить стены</button>
+    <button id="grandom">Случайные стены</button>
+  </div>
+
+  <div class="bar ctl">
+    <button id="first" title="В начало">|&lt;</button>
+    <button id="back" title="Шаг назад (←)">&lt;</button>
+    <button id="fwd" title="Шаг вперёд (→)">&gt;</button>
+    <button id="last" title="В конец">&gt;|</button>
+    <button id="auto" title="Пробел">Авто</button>
+    <label>Скорость <input type="range" id="speed" min="0" max="1580" value="1000"></label>
+    <label><input type="checkbox" id="snd"> звук</label>
+    <span id="step"></span>
+  </div>
+</header>
+
+<p id="hint"></p>
+<div id="say"></div>
+
+<main>
+  <div id="code"></div>
+  <section id="viz">
+    <div class="view" id="callsView" hidden>
+      <div id="treebox"></div>
+      <div class="row">
+        <div><h3>Стек вызовов</h3><div id="stack"></div></div>
+        <div id="extra"></div>
+      </div>
+    </div>
+    <div class="view" id="canvasView" hidden>
+      <div class="cvwrap">
+        <canvas id="cv" width="600" height="480"></canvas>
+        <canvas id="hl" width="600" height="480"></canvas>
+      </div>
+    </div>
+    <div class="view" id="barsView" hidden>
+      <div id="bars"></div>
+      <div id="stats"></div>
+    </div>
+    <div class="view" id="cellsView" hidden>
+      <div class="cells" id="cells"></div>
+    </div>
+    <div class="view" id="gridView" hidden>
+      <div id="grid"></div>
+      <div id="gstats"></div>
+    </div>
+  </section>
+</main>
+
+<script src="engine.js"></script>
+<script src="recursion.js"></script>
+<script src="sort.js"></script>
+<script src="search.js"></script>
+<script src="graph.js"></script>
+<script>openTab(location.hash.slice(1));</script>
+</body>
+</html>

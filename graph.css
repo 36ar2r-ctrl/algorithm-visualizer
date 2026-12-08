@@ -1,0 +1,11 @@
+#grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; max-width: 720px; padding: 8px;
+        background: var(--panel); border-radius: 8px; touch-action: none; user-select: none; }
+#grid .g { aspect-ratio: 1; background: var(--p2); border-radius: 3px; cursor: pointer; }
+#grid .w { background: #0b0c0f; }
+#grid .o { background: rgba(255, 212, 59, .45); }
+#grid .v { background: rgba(92, 124, 250, .55); }
+#grid .p { background: var(--green); }
+#grid .st { background: #4dabf7; }
+#grid .gl { background: var(--red); }
+#grid .cu { outline: 2px solid #fff; outline-offset: -2px; }
+#gstats { margin-top: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
