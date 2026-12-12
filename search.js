@@ -58,15 +58,30 @@ function newArr() {
   buildFind();
 }
 
-function buildFind() {
-  const A = FINDS[$('qalgo').value], x = +$('qx').value, hist = [];
-  A.run(arr, x, (t, i, lo, hi, l, msg) => hist.push({ t, i, lo, hi, l, msg, f: i >= 0 ? 200 + arr[i] * 6 : 0 }));
-  load(A.rows, hist, drawFind);
+function histFind(key) {
+  const x = +$('qx').value, hist = []; let n = 0;
+  FINDS[key].run(arr, x, (t, i, lo, hi, l, msg) => {
+    if ((t === 'chk' && i >= 0) || (t === 'found' && key === 'linear')) n++;     // сколько элементов уже проверено
+    hist.push({ t, i, lo, hi, l, msg, n, f: i >= 0 ? 200 + arr[i] * 6 : 0 });
+  });
+  return hist;
 }
 
-function drawFind(ev) {
+function buildFind() {
+  const key = $('qalgo').value, rows = extraStatic(key, FINDS[key].rows);
+  if (!$('cmp').checked) {
+    showViews('cellsView'); $('hint').textContent = '';
+    load(rows, histFind(key), drawFind);
+    return;
+  }
+  const keys = Object.keys(FINDS);
+  showViews('multiView'); $('hint').textContent = MULTI_HINT;
+  load(rows, combine(keys, keys.map(histFind), key), drawFindAll);
+}
+
+const cellsHtml = ev => {
   const bin = ev.lo != null;
-  $('cells').innerHTML = arr.map((v, k) => {
+  return arr.map((v, k) => {
     const cls = ['cell'];
     if (bin && (k < ev.lo || k > ev.hi)) cls.push('out');
     if (k === ev.i) cls.push(ev.t === 'found' ? 'hit' : 'mid');
@@ -74,9 +89,31 @@ function drawFind(ev) {
                  bin && k === ev.hi ? 'hi' : ''].filter(Boolean).join('/');
     return `<div class="${cls.join(' ')}">${v}${tag ? `<small>${tag}</small>` : ''}</div>`;
   }).join('');
+};
+function drawFind(ev) { $('cells').innerHTML = cellsHtml(ev); }
+function drawFindAll(ev) {
+  drawPanels(ev, titlesOf(FINDS), e => `<div class="cells">${cellsHtml(e)}</div><div class="pst">Проверено элементов: ${e.n}</div>`);
 }
 
 Object.entries(FINDS).forEach(([k, a]) => $('qalgo').add(new Option(a.title, k)));
 $('qalgo').onchange = $('qx').oninput = buildFind;
 $('qnew').onclick = newArr;
-TABS.search = { init() { showViews('cellsView'); newArr(); } };
+function findCompare() {
+  const cur = $('qalgo').value, x = +$('qx').value;
+  return {
+    title: `Сравнение при поиске числа ${x} в массиве из ${arr.length} элементов`,
+    cols: ['Проверено элементов', 'Результат'],
+    rows: Object.keys(FINDS).map(k => {
+      let n = 0, res = 'не найдено';
+      FINDS[k].run(arr, x, (t, i) => {
+        if (t === 'chk' && i >= 0) n++;
+        if (t === 'found') { if (k === 'linear') n++; res = `индекс ${i}`; }
+      });
+      return { k, name: FINDS[k].title, vals: [n, res], cx: k === 'binary' ? 'O(log n)' : 'O(n)', cur: k === cur };
+    }),
+    foot: 'Разница растёт с размером: в массиве из миллиона чисел линейный поиск проверит до 1 000 000 элементов, бинарный не больше 20.'
+  };
+}
+TABS.search = { init() { newArr(); }, compare: findCompare, sel: 'qalgo', rebuild: buildFind };
+
+(window.FILE_VER = window.FILE_VER || {}).search = 11;

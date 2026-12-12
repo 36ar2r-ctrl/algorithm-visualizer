@@ -71,7 +71,7 @@ const SORTS = {
         if (lo >= hi) return;
         const p = a[hi]; let s = lo;
         for (let j = lo; j < hi; j++) {
-          X.cmp(j, hi, 4);
+          X.cmp(j, hi, 4, true);
           if (a[j] < p) { if (s !== j) X.swap(s, j, 4); s++; }
         }
         if (s !== hi) X.swap(s, hi, 5);
@@ -92,13 +92,19 @@ function newData() {
   buildSort();
 }
 
-function buildSort() {
-  const A = SORTS[$('salgo').value], a = base.slice(), n = a.length, hist = [], st = { c: 0, s: 0 };
+function histSort(key) {
+  const A = SORTS[key], a = base.slice(), n = a.length, hist = [], st = { c: 0, s: 0 };
   const push = (t, i, j, l, msg) => hist.push({
     t, i, j, l, msg, a: a.slice(), c: st.c, s: st.s, f: i >= 0 ? 200 + a[i] * (1000 / n) : 0
   });
   const X = {
-    cmp(i, j, l) { st.c++; push('cmp', i, j, l, `Сравниваем ${a[i]} и ${a[j]}`); },
+    cmp(i, j, l, pivot) {
+      st.c++;
+      const rel = a[i] < a[j] ? '<' : a[i] > a[j] ? '>' : '=';
+      push('cmp', i, j, l, pivot
+        ? `Сравниваем ${a[i]} с опорным ${a[j]}: ${a[i]} ${rel} ${a[j]}`
+        : `Сравниваем ${a[i]} и ${a[j]}: ${a[i]} ${rel} ${a[j]}`);
+    },
     swap(i, j, l) {
       const m = `Меняем местами ${a[i]} и ${a[j]}`;
       [a[i], a[j]] = [a[j], a[i]]; st.s++;
@@ -108,19 +114,53 @@ function buildSort() {
   push('start', -1, -1, 0, 'Исходный массив');
   A.run(a, X);
   push('end', -1, -1, 0, 'Готово: массив отсортирован');
-  load(A.rows, hist, drawSort);
+  return hist;
 }
 
+function buildSort() {
+  const key = $('salgo').value, rows = extraStatic(key, SORTS[key].rows);
+  if (!$('cmp').checked) {
+    showViews('barsView'); $('hint').textContent = '';
+    load(rows, histSort(key), drawSort);
+    return;
+  }
+  const keys = Object.keys(SORTS);
+  showViews('multiView'); $('hint').textContent = MULTI_HINT;
+  load(rows, combine(keys, keys.map(histSort), key), drawSortAll);
+}
+
+const barCols = ev => ev.a.map((v, k) => {
+  const c = ev.t === 'end' ? 'd' : (k === ev.i || k === ev.j) ? (ev.t === 'swap' ? 's' : 'c') : '';
+  return `<div class="b ${c}"><i style="height:${(v / ev.a.length) * 86}%"></i><span>${v}</span></div>`;
+}).join('');
+const sortStats = ev => `Сравнений: ${ev.c} · Обменов: ${ev.s}`;
+
 function drawSort(ev) {
-  const n = ev.a.length;
-  $('bars').innerHTML = ev.a.map((v, k) => {
-    const c = ev.t === 'end' ? 'd' : (k === ev.i || k === ev.j) ? (ev.t === 'swap' ? 's' : 'c') : '';
-    return `<div class="${c}" style="height:${(v / n) * 100}%"></div>`;
-  }).join('');
-  $('stats').textContent = `Сравнений: ${ev.c} · Обменов: ${ev.s}`;
+  $('bars').classList.toggle('dense', ev.a.length > 28);
+  $('bars').innerHTML = barCols(ev);
+  $('stats').textContent = sortStats(ev);
+}
+function drawSortAll(ev) {
+  drawPanels(ev, titlesOf(SORTS), e => `<div class="bars${e.a.length > 28 ? ' dense' : ''}">${barCols(e)}</div><div class="pst">${sortStats(e)}</div>`);
 }
 
 Object.entries(SORTS).forEach(([k, a]) => $('salgo').add(new Option(a.title, k)));
 $('salgo').onchange = buildSort;
 $('sdata').onchange = $('ssize').oninput = $('sshuffle').onclick = newData;
-TABS.sort = { init() { showViews('barsView'); newData(); } };
+const SORT_CX = { bubble: 'O(n²)', selection: 'O(n²)', insertion: 'O(n²), лучший случай O(n)', quick: 'O(n log n), худший O(n²)' };
+function sortCompare() {
+  const cur = $('salgo').value;
+  return {
+    title: `Сравнение на одних и тех же данных (${base.length} элементов)`,
+    cols: ['Сравнений', 'Обменов'],
+    rows: Object.keys(SORTS).map(k => {
+      const a = base.slice(); let c = 0, s = 0;
+      SORTS[k].run(a, { cmp() { c++; }, swap(i, j) { [a[i], a[j]] = [a[j], a[i]]; s++; } });
+      return { k, name: SORTS[k].title, vals: [c, s], cx: SORT_CX[k], cur: k === cur };
+    }),
+    foot: 'Смените данные и сравните ещё раз: на почти отсортированном массиве вставки почти не делают обменов, а пузырёк всё равно делает все сравнения.'
+  };
+}
+TABS.sort = { init() { newData(); }, compare: sortCompare, sel: 'salgo', rebuild: buildSort };
+
+(window.FILE_VER = window.FILE_VER || {}).sort = 11;

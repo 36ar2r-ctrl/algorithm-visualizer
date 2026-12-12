@@ -119,56 +119,70 @@ const GRAPHS = {
   }
 };
 
-function buildGraph() {
-  const G = GRAPHS[$('galgo').value], hist = [];
-  G.run((t, cell, l, msg, path) => hist.push({
-    t, cell, l, msg, path, f: cell >= 0 ? 200 + rc(cell)[1] * 20 : 0, err: t === 'none'
-  }));
-  $('hint').textContent = G.hint + ' Стены рисуются мышью: нажмите на сетку и ведите.';
-  load(G.rows, hist, drawGraph);
+// история одного алгоритма: в каждом событии сохранён снимок клеток (1 = в очереди, 2 = посещена) и найденный путь
+function histGraph(key) {
+  const st = new Uint8Array(N), hist = []; let path = [], seen = 0;
+  GRAPHS[key].run((t, cell, l, msg, p) => {
+    if (t === 'open') st[cell] = st[cell] || 1;
+    else if (t === 'visit') { st[cell] = 2; seen++; }
+    else if (t === 'found') path = p;
+    hist.push({ t, cell, l, msg, st: st.slice(), path, seen, f: cell >= 0 ? 200 + rc(cell)[1] * 20 : 0, err: t === 'none' });
+  });
+  return hist;
 }
 
-function drawGraph(ev) {
-  const st = new Array(N).fill(0);          // 1 = в очереди, 2 = посещена; восстанавливаем проигрыванием истории
-  let path = [];
-  for (let k = 0; k <= E.i; k++) {
-    const e = E.hist[k];
-    if (e.t === 'open') st[e.cell] = st[e.cell] || 1;
-    else if (e.t === 'visit') st[e.cell] = 2;
-    else if (e.t === 'found') path = e.path;
+function buildGraph() {
+  const key = $('galgo').value, G = GRAPHS[key], rows = extraStatic(key, G.rows);
+  if (!$('cmp').checked) {
+    showViews('gridView');
+    $('hint').textContent = G.hint + ' ' + 'Стены рисуются мышью: нажмите на сетку и ведите.';
+    load(rows, histGraph(key), drawGraph);
+    return;
   }
-  const on = new Set(path);
-  $('grid').innerHTML = Array.from({ length: N }, (_, n) => {
+  const keys = Object.keys(GRAPHS);
+  showViews('multiView');
+  $('hint').textContent = MULTI_HINT + ' Стены рисуются мышью на любой карте.';
+  load(rows, combine(keys, keys.map(histGraph), key), drawGraphAll);
+}
+
+const gridCells = ev => {
+  const on = new Set(ev.path);
+  return Array.from({ length: N }, (_, n) => {
     let c = 'g';
     if (wall[n]) c += ' w';
     else if (n === START) c += ' st';
     else if (n === GOAL) c += ' gl';
     else if (on.has(n)) c += ' p';
-    else if (st[n] === 2) c += ' v';
-    else if (st[n] === 1) c += ' o';
+    else if (ev.st[n] === 2) c += ' v';
+    else if (ev.st[n] === 1) c += ' o';
     if (n === ev.cell && ev.t !== 'found') c += ' cu';
     return `<div class="${c}" data-c="${n}"></div>`;
   }).join('');
-  $('gstats').textContent = `Посещено клеток: ${st.filter(v => v === 2).length}` +
-    (path.length ? ` · Длина пути: ${path.length - 1} шагов` : '') + (ev.t === 'none' ? ' · Пути нет' : '');
+};
+const gridStats = ev => `Посещено клеток: ${ev.seen}` +
+  (ev.path.length ? ` · Длина пути: ${ev.path.length - 1} шагов` : '') + (ev.t === 'none' ? ' · Пути нет' : '');
+function drawGraph(ev) { $('grid').innerHTML = gridCells(ev); $('gstats').textContent = gridStats(ev); }
+function drawGraphAll(ev) {
+  drawPanels(ev, titlesOf(GRAPHS), e => `<div class="grid">${gridCells(e)}</div><div class="pst">${gridStats(e)}</div>`);
 }
 
-// рисование стен: нажали на клетку и ведём
+// рисование стен: нажали на клетку и ведём (работает и в одиночном режиме, и в окнах «все сразу»)
 const cellOf = e => (e.target.dataset && e.target.dataset.c !== undefined ? +e.target.dataset.c : null);
-$('grid').onpointerdown = e => {
+function wallDown(e) {
   const c = cellOf(e);
   if (c === null || c === START || c === GOAL) return;
   e.target.releasePointerCapture?.(e.pointerId);
   paint = !wall[c]; wall[c] = paint;
   buildGraph();
   e.preventDefault();
-};
-$('grid').onpointerover = e => {
+}
+function wallOver(e) {
   const c = cellOf(e);
   if (paint === null || c === null || c === START || c === GOAL || wall[c] === paint) return;
   wall[c] = paint;
   buildGraph();
-};
+}
+[$('grid'), $('multi')].forEach(el => { el.onpointerdown = wallDown; el.onpointerover = wallOver; });
 addEventListener('pointerup', () => { paint = null; });
 
 Object.entries(GRAPHS).forEach(([k, g]) => $('galgo').add(new Option(g.title, k)));
@@ -178,4 +192,21 @@ $('grandom').onclick = () => {
   for (let n = 0; n < N; n++) wall[n] = n !== START && n !== GOAL && Math.random() < 0.28;
   buildGraph();
 };
-TABS.graph = { init() { showViews('gridView'); buildGraph(); } };
+const GRAPH_CX = { bfs: 'O(V + E)', dfs: 'O(V + E)', astar: 'быстрее BFS при хорошей оценке' };
+function graphCompare() {
+  const cur = $('galgo').value;
+  return {
+    title: 'Сравнение на текущей карте (стены учтены)',
+    cols: ['Посещено клеток', 'Длина пути'],
+    rows: Object.keys(GRAPHS).map(k => {
+      let seen = 0, len = 'пути нет';
+      GRAPHS[k].run((t, cell, l, msg, path) => { if (t === 'visit') seen++; if (t === 'found') len = path.length - 1; });
+      if (k === 'dfs' && typeof len === 'number') seen++;          // в DFS цель не проходит через visit
+      return { k, name: GRAPHS[k].title, vals: [seen, len], cx: GRAPH_CX[k], cur: k === cur };
+    }),
+    foot: 'BFS и A* находят кратчайший путь, DFS обычно длиннее. Нарисуйте стены и посмотрите, как меняются числа.'
+  };
+}
+TABS.graph = { init() { buildGraph(); }, compare: graphCompare, sel: 'galgo', rebuild: buildGraph };
+
+(window.FILE_VER = window.FILE_VER || {}).graph = 11;

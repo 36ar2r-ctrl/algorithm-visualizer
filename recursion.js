@@ -169,7 +169,8 @@ const ALGOS = {
     label: a => a[0],
     hints: { any: 'Без условия остановки вызовы не кончаются, и стек растёт до лимита среды. Включите галочку: рекурсия остановится сама.' },
     rows: (o, stop, lim) => [
-      R(null, `// лимит стека: ${lim} вызовов (задаёт среда, не код)`, `# лимит стека: ${lim} вызовов (sys.setrecursionlimit)`),
+      R(null, `// лимит стека: ${lim} вызовов (задаёт среда, не код)`,
+              `# лимит стека: ${lim} вызовов (sys.setrecursionlimit)`),
       R('enter', 'function f(n) {', 'def f(n):', 'function f($n) {'),
       ...(stop ? [R('base', '  if (n >= 5) return;', '    if n >= 5: return', '  if ($n >= 5) return;')] : []),
       R('rec', '  return f(n + 1);', '    return f(n + 1)', '  return f($n + 1);'),
@@ -204,7 +205,7 @@ const ALGOS = {
     rows: o => [
       R('enter', 'function tree(x, y, len, angle, depth) {', 'def tree(x, y, length, angle, depth):', 'function tree($x, $y, $len, $angle, $depth) {'),
       R('base', '  if (depth === 0) return;', '    if depth == 0: return', '  if ($depth === 0) return;'),
-      R(null, '  const [x2, y2] = tip(x, y, len, angle);', '    x2, y2 = tip(x, y, length, angle)', '  [$x2, $y2] = tip($x, $y, $len, $angle);'),
+      R('tip', '  const [x2, y2] = tip(x, y, len, angle);', '    x2, y2 = tip(x, y, length, angle)', '  [$x2, $y2] = tip($x, $y, $len, $angle);'),
       ...slot(o, 'before', R('act', '  drawLine(x, y, x2, y2);', '    draw_line(x, y, x2, y2)', '  drawLine($x, $y, $x2, $y2);')),
       R('rec1', '  tree(x2, y2, len * 0.72, angle + 0.45, depth - 1);', '    tree(x2, y2, length * 0.72, angle + 0.45, depth - 1)', '  tree($x2, $y2, $len * 0.72, $angle + 0.45, $depth - 1);'),
       ...slot(o, 'between', R('act', '  drawLine(x, y, x2, y2);', '    draw_line(x, y, x2, y2)', '  drawLine($x, $y, $x2, $y2);')),
@@ -238,7 +239,7 @@ const ALGOS = {
     rows: o => [
       R('enter', 'function sierpinski(a, b, c, depth) {', 'def sierpinski(a, b, c, depth):', 'function sierpinski($a, $b, $c, $depth) {'),
       R('base', '  if (depth === 0) return;', '    if depth == 0: return', '  if ($depth === 0) return;'),
-      R(null, '  const [ab, bc, ca] = mids(a, b, c);', '    ab, bc, ca = mids(a, b, c)', '  [$ab, $bc, $ca] = mids($a, $b, $c);'),
+      R('mids', '  const [ab, bc, ca] = mids(a, b, c);', '    ab, bc, ca = mids(a, b, c)', '  [$ab, $bc, $ca] = mids($a, $b, $c);'),
       ...slot(o, 'before', R('act', '  drawTriangle(a, b, c);', '    draw_triangle(a, b, c)', '  drawTriangle($a, $b, $c);')),
       R('rec1', '  sierpinski(a, ab, ca, depth - 1);', '    sierpinski(a, ab, ca, depth - 1)', '  sierpinski($a, $ab, $ca, $depth - 1);'),
       ...slot(o, 'between', R('act', '  drawTriangle(a, b, c);', '    draw_triangle(a, b, c)', '  drawTriangle($a, $b, $c);')),
@@ -270,9 +271,9 @@ const ALGOS = {
     rows: () => [
       R('enter', 'function koch(a, b, depth) {', 'def koch(a, b, depth):', 'function koch($a, $b, $depth) {'),
       R('act', '  if (depth === 0) return drawLine(a, b);', '    if depth == 0: return draw_line(a, b)', '  if ($depth === 0) return drawLine($a, $b);'),
-      R(null, '  const [p, q, r] = split(a, b);', '    p, q, r = split(a, b)', '  [$p, $q, $r] = split($a, $b);'),
+      R('split', '  const [p, q, r] = split(a, b);', '    p, q, r = split(a, b)', '  [$p, $q, $r] = split($a, $b);'),
       R('rec', '  koch(a, p, depth - 1); koch(p, q, depth - 1);', '    koch(a, p, depth - 1); koch(p, q, depth - 1)', '  koch($a, $p, $depth - 1); koch($p, $q, $depth - 1);'),
-      R(null, '  koch(q, r, depth - 1); koch(r, b, depth - 1);', '    koch(q, r, depth - 1); koch(r, b, depth - 1)', '  koch($q, $r, $depth - 1); koch($r, $b, $depth - 1);'),
+      R('rec2', '  koch(q, r, depth - 1); koch(r, b, depth - 1);', '    koch(q, r, depth - 1); koch(r, b, depth - 1)', '  koch($q, $r, $depth - 1); koch($r, $b, $depth - 1);'),
       END
     ],
     gen: function* (D) {
@@ -298,9 +299,9 @@ function rebuild() {
     if (hist.length >= MAX_STEPS) { cut = true; break; }
     hist.push(e);
   }
-  const rows = a.rows(order, opt, P);
+  const rows = extraRec(S.key, a.rows(order, opt, P), order);
   const idx = {};
-  rows.forEach((r, n) => { if (r[3] && !(r[3] in idx)) idx[r[3]] = n; });
+  rows.forEach((r, n) => { if (r[6] && !(r[6] in idx)) idx[r[6]] = n; });
   let depth = 0;
   hist.forEach(e => {                       // номер строки и тон звука (выше при большей глубине)
     e.l = idx[e.at] ?? 0;
@@ -311,7 +312,7 @@ function rebuild() {
   });
   S.P = P; S.drawn = 0; S.fresh = true;
   if (a.kind === 'calls') S.layout = layoutTree(hist, a);
-  $('hint').textContent = (a.hints[order] || a.hints.any) + (cut ? ' (шаги обрезаны лимитом)' : '');
+  $('hint').textContent = a.hints[order] || a.hints.any + (cut ? ' ' + '(шаги обрезаны лимитом)' : '');
   load(rows, hist, drawRec);
 }
 
@@ -345,7 +346,7 @@ function describe(ev) {
       return ev.v == null ? 'Возврат из вызова' : `Возврат значения ${ev.v}`;
     case 'act': return `${a.act}: ${ev.text}` + (ev.bad ? ' — нарушение правил!' : '');
     case 'err': return ev.text;
-    default: return `Рисуем ${ev.shape === 'tri' ? 'треугольник' : 'отрезок'}` + (ev.lvl ? `, уровень ${ev.lvl}` : '');
+    default: return `${ev.shape === 'tri' ? 'Рисуем треугольник' : 'Рисуем отрезок'}` + (ev.lvl ? `, уровень ${ev.lvl}` : '');
   }
 }
 
@@ -418,6 +419,7 @@ function renderCanvas(ev) {
 
 function setAlgo(key) {
   const a = S.a = ALGOS[key], p = a.param;
+  S.key = key;
   Object.assign($('rparam'), { min: p.min, max: p.max, value: p.def });
   $('rplabel').textContent = p.label;
   $('rorder').innerHTML = '';
@@ -434,3 +436,12 @@ Object.entries(ALGOS).forEach(([k, a]) => $('ralgo').add(new Option(a.title, k))
 $('ralgo').onchange = e => setAlgo(e.target.value);
 $('rparam').oninput = $('rorder').onchange = $('ropt').onchange = rebuild;
 TABS.recursion = { init: () => setAlgo($('ralgo').value) };
+
+// холст рисуем в удвоенном разрешении на «ретина»-экранах, чтобы линии не размывались
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+['cv', 'hl'].forEach(id => {
+  const c = $(id);
+  c.width = 600 * DPR; c.height = 480 * DPR;
+  c.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0);
+});
+(window.FILE_VER = window.FILE_VER || {}).recursion = 11;

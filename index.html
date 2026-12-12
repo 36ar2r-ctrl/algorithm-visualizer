@@ -4,19 +4,164 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Визуализатор алгоритмов</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="graph.css">
+<style>
+:root { color-scheme: dark; --bg:#14161a; --panel:#1e2127; --p2:#2b3040; --line:#3a4050; --fg:#e6e6e6;
+        --muted:#9aa3b2; --blue:#3b5bdb; --green:#51cf66; --red:#ff6b6b; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px system-ui, sans-serif; }
+h1 { margin: 0; font-size: 18px; }
+h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+label { display: flex; gap: 6px; align-items: center; }
+select, button, input[type=number] { background: var(--p2); color: var(--fg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+input[type=number] { width: 80px; cursor: text; }
+button:hover { border-color: var(--blue); }
+.bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0 0; }
+
+/* ---------- шапка ---------- */
+header { background: var(--panel); padding: 10px 16px 12px; }
+.top { display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap; }
+#tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+#tabs a { padding: 5px 14px; border-radius: 6px; background: var(--p2); color: var(--muted); text-decoration: none; }
+#tabs a.on { background: var(--blue); color: #fff; }
+
+/* панель «что показывать»: язык и окна алгоритмов - кнопки нажата / отжата */
+#show { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.sg { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; }
+.sl { min-width: 78px; color: var(--muted); font-size: 13px; }
+.seg, .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { display: flex; gap: 6px; align-items: center; padding: 4px 8px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.cn { margin-right: 4px; font-size: 13px; }
+#quick { display: flex; gap: 6px; margin-left: auto; }
+#quick button { padding: 4px 10px; font-size: 12px; }
+
+.tg { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; color: var(--muted);
+      background: linear-gradient(#3b4259, #2d3347); border: 1px solid #4b546b; border-bottom: 3px solid #1b1f2d;
+      border-radius: 8px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
+      transition: transform .06s, box-shadow .08s, background .12s; }
+.tg::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #586079; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .55); }
+.tg:hover { color: var(--fg); border-color: #6577c2; border-bottom-color: #1b1f2d; }
+.tg[aria-pressed="true"] { color: #fff; transform: translateY(2px); border-color: var(--blue); border-bottom-width: 1px;
+      background: linear-gradient(#16204a, #1f2c66); box-shadow: inset 0 3px 8px rgba(0, 0, 0, .65); }
+.tg[aria-pressed="true"]::before { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.tg:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ---------- панель шагов: всегда на экране ---------- */
+#ctlbar { position: sticky; top: 0; z-index: 5; margin: 0; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.ctl button { min-width: 40px; font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+#step { color: var(--muted); font-variant-numeric: tabular-nums; }
+#hint { margin: 10px 16px 0; color: var(--muted); }
+#errbar { padding: 8px 16px; background: #5c1f1f; color: #ffc9c9; font: 13px ui-monospace, Consolas, monospace; }
+
+/* ---------- ряды алгоритмов: слева холст, справа код ---------- */
+main { padding: 12px 16px 28px; }
+#legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.lg i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .25); }
+.al { margin-bottom: 14px; padding: 10px 12px; background: var(--panel); border-radius: 10px; }
+.alh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 4px; }
+.alh b { font-size: 16px; }
+.cx { color: var(--muted); font-size: 12px; }
+.live { margin-left: auto; color: var(--muted); font: 12px ui-monospace, Consolas, monospace; }
+.done { color: var(--green); font-size: 12px; font-weight: 700; }
+.desc { margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+.stx, #say { margin: 0 0 10px; padding: 7px 12px; min-height: 34px; background: var(--bg); border-left: 4px solid var(--blue); border-radius: 6px; }
+.stx.err, #say.err { border-left-color: var(--red); color: var(--red); }
+.alb { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.alb.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cvs, .cod { min-width: 0; }
+.empty { padding: 20px; color: var(--muted); text-align: center; }
+
+.blk { padding: 4px 0; overflow-x: auto; background: var(--bg); border-radius: 6px; font: 12.5px/1.55 ui-monospace, Menlo, Consolas, monospace; }
+.line { white-space: pre; border-left: 3px solid transparent; padding-right: 12px; }
+.line i { display: inline-block; width: 30px; margin-right: 10px; text-align: right; color: #5b6372; font-style: normal; }
+.line.on { background: #27408b; border-left-color: #fff; }
+
+/* ---------- столбики сортировки: число под каждым, всегда ---------- */
+.bars { display: flex; align-items: flex-end; gap: 2px; height: clamp(200px, 34vh, 300px); padding: 8px; background: var(--bg);
+        border-radius: 8px; container-type: inline-size; }
+.b { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.b i { width: 100%; min-height: 2px; background: #4dabf7; border-radius: 3px 3px 0 0; }
+.b span { margin-top: 3px; font: 600 10px ui-monospace, monospace; color: var(--muted); line-height: 1; }
+@container (min-width: 1px) { .b span { font-size: clamp(6px, calc(100cqw / var(--n) * .6), 13px); } }
+.b.c i { background: #ffd43b; }
+.b.s i { background: var(--red); }
+.b.d i { background: var(--green); }
+.b.c span, .b.s span { color: #fff; }
+
+/* ---------- ячейки поиска ---------- */
+.cells { display: flex; flex-wrap: wrap; gap: 30px 8px; padding: 16px 16px 40px; background: var(--bg); border-radius: 8px; }
+.cell { position: relative; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center;
+        background: var(--p2); border: 2px solid var(--line); border-radius: 8px; font: 600 14px ui-monospace, monospace; }
+.cell.out { opacity: .25; }
+.cell.mid { border-color: #ffd43b; }
+.cell.hit { background: #2b8a3e; border-color: var(--green); }
+.cell small { position: absolute; top: 50px; font: 11px ui-monospace, monospace; color: var(--muted); white-space: nowrap; }
+
+/* ---------- сетка графов ---------- */
+.grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; padding: 8px; background: var(--bg); border-radius: 8px;
+        touch-action: none; user-select: none; }
+.grid .g { aspect-ratio: 1; background: var(--p2); border-radius: 3px; cursor: pointer; }
+.grid .w { background: #0b0c0f; }
+.grid .o { background: rgba(255, 212, 59, .45); }
+.grid .v { background: rgba(92, 124, 250, .55); }
+.grid .p { background: var(--green); }
+.grid .st { background: #4dabf7; }
+.grid .gl { background: var(--red); }
+.grid .cu { outline: 2px solid #fff; outline-offset: -2px; }
+
+/* ---------- рекурсия: дерево вызовов, стек, ханойские башни, холст фракталов ---------- */
+#treebox { height: clamp(220px, 42vh, 380px); overflow: auto; background: var(--bg); border-radius: 8px; }
+svg { display: block; }
+svg line { stroke: var(--line); stroke-width: 1.5; }
+.n rect { fill: var(--p2); stroke: var(--line); stroke-width: 1.5; }
+.n text { fill: var(--fg); font: 11px ui-monospace, monospace; text-anchor: middle; }
+.n text.v { fill: var(--green); font-weight: 700; }
+.n.open rect { stroke: #4dabf7; }
+.n.done rect { stroke: var(--green); }
+.n.active rect { fill: var(--blue); stroke: #fff; }
+.row { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+.row > div { flex: 1; min-width: 200px; }
+.frame { margin-bottom: 5px; padding: 6px 12px; background: var(--p2); border-left: 4px solid #4dabf7; border-radius: 6px; font: 13px ui-monospace, monospace; }
+.frame.done { border-left-color: var(--green); }
+.frame.top { outline: 1px solid #fff; }
+#stack { max-height: 240px; overflow: auto; }
+.out { margin-top: 10px; font: 13px ui-monospace, monospace; line-height: 1.9; }
+.out span { display: inline-block; margin-right: 4px; padding: 2px 7px; background: var(--p2); border-radius: 4px; }
+.out span.bad { background: #5c1f1f; color: var(--red); }
+.pegs { display: flex; gap: 18px; align-items: flex-end; }
+.peg { display: flex; flex-direction: column; align-items: center; min-width: 90px; }
+.disks { display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; width: 100%; min-height: 30px; border-bottom: 3px solid var(--line); }
+.disk { height: 16px; border-radius: 4px; font-size: 11px; line-height: 16px; text-align: center; color: #000; }
+.cvwrap { position: relative; max-width: 720px; background: var(--bg); border-radius: 8px; }
+.cvwrap canvas { display: block; width: 100%; height: auto; }
+.cvwrap canvas#hl { position: absolute; inset: 0; pointer-events: none; }
+
+/* ---------- телефон: холст над кодом ---------- */
+@media (max-width: 800px) {
+  header { padding: 8px 12px 10px; }
+  #ctlbar { padding: 6px 12px; gap: 8px 10px; }
+  main { padding: 10px 10px 24px; }
+  .alb.two { grid-template-columns: minmax(0, 1fr); }
+  #quick { margin-left: 0; }
+  select, input[type=number] { font-size: 16px; }
+  .ctl button { min-height: 40px; }
+  #hint { margin-left: 12px; margin-right: 12px; }
+}
+@media (pointer: coarse) { select, button { min-height: 38px; } }
+</style>
 </head>
 <body>
 <header>
-  <h1>Визуализатор алгоритмов</h1>
-  <nav id="tabs">
-    <a href="#recursion">Рекурсия</a>
-    <a href="#sort">Сортировка</a>
-    <a href="#search">Поиск</a>
-    <a href="#graph">Графы</a>
-  </nav>
+  <div class="top">
+    <h1>Визуализатор алгоритмов</h1>
+    <nav id="tabs">
+      <a href="#recursion">Рекурсия</a>
+      <a href="#sort">Сортировка</a>
+      <a href="#search">Поиск</a>
+      <a href="#graph">Графы</a>
+    </nav>
+  </div>
 
   <div class="bar tab" data-tab="recursion">
     <label>Алгоритм <select id="ralgo"></select></label>
@@ -26,7 +171,6 @@
   </div>
 
   <div class="bar tab" data-tab="sort" hidden>
-    <label>Алгоритм <select id="salgo"></select></label>
     <label>Данные
       <select id="sdata">
         <option value="rnd">случайные</option>
@@ -40,67 +184,1457 @@
   </div>
 
   <div class="bar tab" data-tab="search" hidden>
-    <label>Алгоритм <select id="qalgo"></select></label>
     <label>Искать число <input type="number" id="qx"></label>
     <button id="qnew">Новый массив</button>
   </div>
 
   <div class="bar tab" data-tab="graph" hidden>
-    <label>Алгоритм <select id="galgo"></select></label>
     <button id="gclear">Очистить стены</button>
     <button id="grandom">Случайные стены</button>
   </div>
 
-  <div class="bar ctl">
-    <button id="first" title="В начало">|&lt;</button>
-    <button id="back" title="Шаг назад (←)">&lt;</button>
-    <button id="fwd" title="Шаг вперёд (→)">&gt;</button>
-    <button id="last" title="В конец">&gt;|</button>
-    <button id="auto" title="Пробел">Авто</button>
-    <label>Скорость <input type="range" id="speed" min="0" max="1580" value="1000"></label>
-    <label><input type="checkbox" id="snd"> звук</label>
-    <span id="step"></span>
+  <div id="show">
+    <div class="sg"><span class="sl">Язык кода</span><div id="langs" class="seg"></div></div>
+    <div class="sg">
+      <span class="sl" id="algoLabel">Алгоритмы</span>
+      <div id="algos" class="chips"></div>
+      <div id="quick"><button id="qAll">Сравнить все</button><button id="qOne">Только один</button></div>
+    </div>
   </div>
 </header>
 
+<div class="bar ctl" id="ctlbar">
+  <button id="first" title="В начало">|&lt;</button>
+  <button id="back" title="Шаг назад (←)">&lt;</button>
+  <button id="fwd" title="Шаг вперёд (→)">&gt;</button>
+  <button id="last" title="В конец">&gt;|</button>
+  <button id="auto" title="Пробел">Авто</button>
+  <label>Скорость <input type="range" id="speed" min="0" max="1580" value="1000"></label>
+  <label><input type="checkbox" id="snd"> звук</label>
+  <span id="step"></span>
+</div>
+
 <p id="hint"></p>
-<div id="say"></div>
 
 <main>
-  <div id="code"></div>
-  <section id="viz">
-    <div class="view" id="callsView" hidden>
-      <div id="treebox"></div>
-      <div class="row">
-        <div><h3>Стек вызовов</h3><div id="stack"></div></div>
-        <div id="extra"></div>
+  <div id="legend" hidden></div>
+  <div id="rows" hidden></div>
+
+  <section id="recRow" class="al" hidden>
+    <div id="say"></div>
+    <p id="recEmpty" class="empty" hidden>Нажмите «Холст» или «Код» сверху, чтобы что-нибудь показать.</p>
+    <div class="alb two" id="recBody">
+      <div class="cvs" id="viz">
+        <div class="view" id="callsView" hidden>
+          <div id="treebox"></div>
+          <div class="row">
+            <div><h3>Стек вызовов</h3><div id="stack"></div></div>
+            <div id="extra"></div>
+          </div>
+        </div>
+        <div class="view" id="canvasView" hidden>
+          <div class="cvwrap">
+            <canvas id="cv" width="600" height="480"></canvas>
+            <canvas id="hl" width="600" height="480"></canvas>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="view" id="canvasView" hidden>
-      <div class="cvwrap">
-        <canvas id="cv" width="600" height="480"></canvas>
-        <canvas id="hl" width="600" height="480"></canvas>
-      </div>
-    </div>
-    <div class="view" id="barsView" hidden>
-      <div id="bars"></div>
-      <div id="stats"></div>
-    </div>
-    <div class="view" id="cellsView" hidden>
-      <div class="cells" id="cells"></div>
-    </div>
-    <div class="view" id="gridView" hidden>
-      <div id="grid"></div>
-      <div id="gstats"></div>
+      <div class="cod" id="code"></div>
     </div>
   </section>
 </main>
 
-<script src="engine.js"></script>
-<script src="recursion.js"></script>
-<script src="sort.js"></script>
-<script src="search.js"></script>
-<script src="graph.js"></script>
+<script>
+'use strict';
+/* Общий движок.
+   Алгоритм заранее записывает историю шагов (список событий). Шаг вперёд и назад = движение указателя E.i по ней.
+   Событие: { l: номер строки кода, msg: пояснение, f: частота звука, ...данные вкладки }.
+   Код: rows = [[JavaScript, Python, PHP, Java, C++, C#], ...], null = в этом языке строки нет. */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const rnd = k => Math.floor(Math.random() * k);
+const LANGS = ['JavaScript', 'Python', 'PHP', 'Java', 'C++', 'C#'];
+const E = { hist: [], rows: null, draw: null, i: 0, timer: null, tab: null };
+const TABS = {};                   // имя вкладки -> { init, rebuild, cfg? }
+let actx = null;
+
+/* ---------- сохранённые настройки: язык и что показывать ---------- */
+const PREF = { lang: 0, rec: { cv: true, cd: true }, view: {} };
+try { Object.assign(PREF, JSON.parse(localStorage.getItem('algoviz') || '{}')); } catch (e) {}
+if (!(PREF.lang >= 0 && PREF.lang < LANGS.length)) PREF.lang = 0;
+const savePref = () => { try { localStorage.setItem('algoviz', JSON.stringify(PREF)); } catch (e) {} };
+
+/* ---------- звук ---------- */
+function beep(freq) {
+  if (!$('snd').checked || !freq) return;
+  actx = actx || new AudioContext();
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = freq;
+  g.gain.value = 0.05;
+  o.connect(g); g.connect(actx.destination);
+  o.start(); o.stop(actx.currentTime + 0.08);
+}
+
+/* ---------- код выбранного языка, подсвечена строка l ---------- */
+function codeBlock(rows, l) {
+  let k = 0;
+  return '<div class="blk">' + rows.map((r, n) => r[PREF.lang] == null ? '' :
+    `<div class="line${n === l ? ' on' : ''}"><i>${++k}</i>${esc(r[PREF.lang])}</div>`).join('') + '</div>';
+}
+
+/* ---------- шаги ---------- */
+function go(i, quiet) {
+  E.i = Math.max(0, Math.min(E.hist.length - 1, i));
+  const ev = E.hist[E.i];
+  if (E.rows) {                                    // рекурсия: один алгоритм, код и пояснение здесь
+    $('code').innerHTML = codeBlock(E.rows, ev.l);
+    $('say').textContent = ev.msg;
+    $('say').classList.toggle('err', !!ev.err);
+  }
+  $('step').textContent = `шаг ${E.i + 1} / ${E.hist.length}`;
+  E.draw(ev);
+  if (!quiet) beep(ev.f);
+}
+
+function load(rows, hist, draw) {
+  stop();
+  E.rows = rows; E.hist = hist; E.draw = draw;
+  go(0, true);
+}
+
+function stop() { clearInterval(E.timer); E.timer = null; $('auto').textContent = 'Авто'; }
+function start() {
+  if (E.i >= E.hist.length - 1) go(0, true);
+  $('auto').textContent = 'Пауза';
+  E.timer = setInterval(() => (E.i < E.hist.length - 1 ? go(E.i + 1) : stop()), 1600 - +$('speed').value);
+}
+
+/* ---------- какая часть страницы показана ---------- */
+function mode(m) {                                 // 'rec' - рекурсия, 'multi' - вкладки с несколькими алгоритмами
+  $('recRow').hidden = m !== 'rec';
+  $('rows').hidden = $('legend').hidden = m !== 'multi';
+  if (m === 'rec') applyRec();
+}
+function showViews(...ids) {                       // для рекурсии: дерево вызовов или холст
+  mode('rec');
+  document.querySelectorAll('.view').forEach(v => { v.hidden = !ids.includes(v.id); });
+}
+function applyRec() {
+  const { cv, cd } = PREF.rec;
+  $('viz').hidden = !cv; $('code').hidden = !cd;
+  $('recBody').classList.toggle('two', cv && cd);
+  $('recEmpty').hidden = cv || cd;
+}
+
+/* ---------- кнопки «нажата / отжата» ---------- */
+const tg = (label, on, attrs) => `<button class="tg" aria-pressed="${!!on}" ${attrs}>${esc(label)}</button>`;
+
+function viewOf(T) {                               // что показывать на вкладке: холст и код по каждому алгоритму
+  const v = PREF.view[T.name] = PREF.view[T.name] || { cv: {}, cd: {} };
+  Object.keys(T.ALGOS).forEach((k, i) => {
+    if (v.cv[k] === undefined) v.cv[k] = true;     // по умолчанию: все холсты и код первого алгоритма
+    if (v.cd[k] === undefined) v.cd[k] = i === 0;
+  });
+  return v;
+}
+
+function paintShow() {
+  $('langs').innerHTML = LANGS.map((n, i) => tg(n, i === PREF.lang, `data-lang="${i}"`)).join('');
+  const T = TABS[E.tab].cfg;
+  $('algoLabel').textContent = T ? 'Алгоритмы' : 'Показывать';
+  $('quick').hidden = !T;
+  $('algos').innerHTML = !T
+    ? `<div class="chip">${tg('Холст', PREF.rec.cv, 'data-rec="cv"')}${tg('Код', PREF.rec.cd, 'data-rec="cd"')}</div>`
+    : (v => Object.entries(T.ALGOS).map(([k, a]) =>
+        `<div class="chip"><span class="cn">${esc(a.title)}</span>` +
+        tg('Холст', v.cv[k], `data-k="${k}" data-w="cv"`) + tg('Код', v.cd[k], `data-k="${k}" data-w="cd"`) + '</div>').join(''))(viewOf(T));
+}
+
+function applyView() {                             // набор окон изменился: пересобрать и остаться на том же шаге
+  savePref(); paintShow();
+  const i = E.i;
+  TABS[E.tab].rebuild();
+  go(i, true);
+}
+
+function setLang(i) {
+  PREF.lang = i; savePref(); paintShow();
+  if (E.hist.length) go(E.i, true);
+}
+
+$('show').addEventListener('click', e => {
+  const b = e.target.closest('button.tg');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.lang !== undefined) return setLang(+d.lang);          // язык: нажата только одна, остальные отжимаются
+  if (d.rec) { PREF.rec[d.rec] = !PREF.rec[d.rec]; savePref(); applyRec(); paintShow(); return; }
+  const v = viewOf(TABS[E.tab].cfg);
+  v[d.w][d.k] = !v[d.w][d.k];
+  applyView();
+});
+$('qAll').onclick = () => {                        // сравнить все: все холсты и все коды
+  const T = TABS[E.tab].cfg, v = viewOf(T);
+  Object.keys(T.ALGOS).forEach(k => { v.cv[k] = v.cd[k] = true; });
+  applyView();
+};
+$('qOne').onclick = () => {                        // только один: первый из включённых
+  const T = TABS[E.tab].cfg, v = viewOf(T), keys = Object.keys(T.ALGOS);
+  const keep = keys.find(k => v.cv[k] || v.cd[k]) || keys[0];
+  keys.forEach(k => { v.cv[k] = v.cd[k] = k === keep; });
+  applyView();
+};
+
+/* ---------- вкладки ---------- */
+function openTab(name) {
+  if (!TABS[name]) name = 'recursion';
+  E.tab = name;
+  stop();
+  document.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== name; });
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.hash === '#' + name));
+  $('hint').textContent = '';
+  paintShow();
+  TABS[name].init();
+}
+
+/* ---------- вкладки с несколькими алгоритмами ----------
+   T = { name, ALGOS, histOf(ключ), body(событие), stats(событие), cx: {ключ: сложность}, legend, hint }.
+   Каждый включённый алгоритм - свой ряд: слева холст, справа код, сверху название, счётчики и текст шага.
+   Истории включённых алгоритмов склеиваются: на шаге i каждый показывает своё i-е событие
+   (последнее, если уже закончил), поэтому все идут синхронно на одних и тех же данных. */
+function combine(keys, hists) {
+  const n = Math.max(...hists.map(h => h.length));
+  return Array.from({ length: n }, (_, i) => {
+    const idx = hists.map(h => Math.min(i, h.length - 1));
+    return { keys, evs: hists.map((h, j) => h[idx[j]]), dn: hists.map(h => i >= h.length - 1), st: idx.map(x => x + 1),
+             f: hists[0][idx[0]].f };
+  });
+}
+
+function buildAll(T) {
+  const v = viewOf(T), keys = Object.keys(T.ALGOS).filter(k => v.cv[k] || v.cd[k]);
+  mode('multi');
+  $('hint').textContent = T.hint;
+  $('legend').innerHTML = T.legend.map(([c, t]) => `<span class="lg"><i style="background:${c}"></i>${esc(t)}</span>`).join('');
+  if (!keys.length) {
+    load(null, [{ evs: [], keys: [], dn: [], st: [], f: 0 }],
+         () => { $('rows').innerHTML = '<p class="empty">Ничего не включено. Нажмите «Холст» или «Код» у любого алгоритма сверху.</p>'; });
+    return;
+  }
+  const rowsOf = Object.fromEntries(keys.map(k => [k, extraStatic(k, T.ALGOS[k].rows)]));
+  load(null, combine(keys, keys.map(T.histOf)), ev => drawRows(ev, T, v, rowsOf));
+}
+
+function drawRows(ev, T, v, rowsOf) {
+  $('rows').innerHTML = ev.keys.map((k, j) => {
+    const e = ev.evs[j], A = T.ALGOS[k], cv = v.cv[k], cd = v.cd[k];
+    return `<section class="al"><div class="alh"><b>${esc(A.title)}</b><span class="cx">${esc(T.cx[k])}</span>` +
+      `<span class="live">${T.stats(e)}</span>${ev.dn[j] ? `<span class="done">✓ готово, шаг ${ev.st[j]}</span>` : ''}</div>` +
+      (A.hint ? `<div class="desc">${esc(A.hint)}</div>` : '') +
+      `<div class="stx${e.err ? ' err' : ''}">${esc(e.msg)}</div>` +
+      `<div class="alb${cv && cd ? ' two' : ''}">` +
+      (cv ? `<div class="cvs">${T.body(e)}</div>` : '') +
+      (cd ? `<div class="cod">${codeBlock(rowsOf[k], e.l)}</div>` : '') + '</div></section>';
+  }).join('');
+}
+
+/* ---------- управление и ошибки ---------- */
+$('first').onclick = () => go(0, true);
+$('last').onclick = () => go(E.hist.length - 1, true);
+$('back').onclick = () => go(E.i - 1);
+$('fwd').onclick = () => go(E.i + 1);
+$('auto').onclick = () => (E.timer ? stop() : start());
+$('speed').oninput = () => { if (E.timer) { stop(); start(); } };
+addEventListener('hashchange', () => openTab(location.hash.slice(1)));
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowRight') go(E.i + 1);
+  else if (e.key === 'ArrowLeft') go(E.i - 1);
+  else if (e.key === ' ') { e.preventDefault(); E.timer ? stop() : start(); }
+});
+
+// любая ошибка выводится красной полосой сверху
+function showErr(msg) {
+  let b = $('errbar');
+  if (!b) { b = document.createElement('div'); b.id = 'errbar'; document.body.prepend(b); }
+  b.textContent = '⚠ ' + msg;
+}
+addEventListener('error', ev => showErr(`${ev.message} (строка ${ev.lineno})`));
+</script>
+<script>
+'use strict';
+/* Код на Java, C++ и C# для всех алгоритмов.
+   Каждая запись: [Java, C++, C#]. Строки подсвечиваются теми же ключами, что и в JS/Python/PHP.
+   EXTRA_STATIC - по номеру строки (сортировка, поиск, графы).
+   EXTRA_REC    - по ключу строки (рекурсия, где набор строк зависит от режима). */
+const S3 = s => [s, s, s];
+
+const EXTRA_STATIC = {
+  bubble: [
+    ['static void bubble(int[] a) {', 'void bubble(std::vector<int>& a) {', 'static void Bubble(int[] a) {'],
+    ['  for (int i = 0; i < a.length; i++)', '  for (size_t i = 0; i < a.size(); i++)', '  for (int i = 0; i < a.Length; i++)'],
+    ['    for (int j = 0; j < a.length - i - 1; j++)', '    for (size_t j = 0; j + 1 < a.size() - i; j++)', '    for (int j = 0; j < a.Length - i - 1; j++)'],
+    S3('      if (a[j] > a[j + 1])'),
+    ['        swap(a, j, j + 1);', '        std::swap(a[j], a[j + 1]);', '        (a[j], a[j + 1]) = (a[j + 1], a[j]);'],
+    S3('}')
+  ],
+  selection: [
+    ['static void selection(int[] a) {', 'void selection(std::vector<int>& a) {', 'static void Selection(int[] a) {'],
+    ['  for (int i = 0; i < a.length - 1; i++) {', '  for (size_t i = 0; i + 1 < a.size(); i++) {', '  for (int i = 0; i < a.Length - 1; i++) {'],
+    ['    int m = i;', '    size_t m = i;', '    int m = i;'],
+    ['    for (int j = i + 1; j < a.length; j++)', '    for (size_t j = i + 1; j < a.size(); j++)', '    for (int j = i + 1; j < a.Length; j++)'],
+    S3('      if (a[j] < a[m]) m = j;'),
+    ['    swap(a, i, m);', '    std::swap(a[i], a[m]);', '    (a[i], a[m]) = (a[m], a[i]);'],
+    S3('  }'),
+    S3('}')
+  ],
+  insertion: [
+    ['static void insertion(int[] a) {', 'void insertion(std::vector<int>& a) {', 'static void Insertion(int[] a) {'],
+    ['  for (int i = 1; i < a.length; i++)', '  for (size_t i = 1; i < a.size(); i++)', '  for (int i = 1; i < a.Length; i++)'],
+    ['    for (int j = i; j > 0; j--) {', '    for (size_t j = i; j > 0; j--) {', '    for (int j = i; j > 0; j--) {'],
+    S3('      if (a[j - 1] <= a[j]) break;'),
+    ['      swap(a, j - 1, j);', '      std::swap(a[j - 1], a[j]);', '      (a[j - 1], a[j]) = (a[j], a[j - 1]);'],
+    S3('    }'),
+    S3('}')
+  ],
+  quick: [
+    ['static void quick(int[] a, int lo, int hi) {', 'void quick(std::vector<int>& a, int lo, int hi) {', 'static void Quick(int[] a, int lo, int hi) {'],
+    S3('  if (lo >= hi) return;'),
+    S3('  int p = a[hi], s = lo;'),
+    S3('  for (int j = lo; j < hi; j++)'),
+    ['    if (a[j] < p) swap(a, s++, j);', '    if (a[j] < p) std::swap(a[s++], a[j]);', '    if (a[j] < p) { (a[s], a[j]) = (a[j], a[s]); s++; }'],
+    ['  swap(a, s, hi);', '  std::swap(a[s], a[hi]);', '  (a[s], a[hi]) = (a[hi], a[s]);'],
+    ['  quick(a, lo, s - 1); quick(a, s + 1, hi);', '  quick(a, lo, s - 1); quick(a, s + 1, hi);', '  Quick(a, lo, s - 1); Quick(a, s + 1, hi);'],
+    S3('}')
+  ],
+
+  linear: [
+    ['static int linear(int[] a, int x) {', 'int linear(const std::vector<int>& a, int x) {', 'static int Linear(int[] a, int x) {'],
+    ['  for (int i = 0; i < a.length; i++)', '  for (size_t i = 0; i < a.size(); i++)', '  for (int i = 0; i < a.Length; i++)'],
+    ['    if (a[i] == x) return i;', '    if (a[i] == x) return (int)i;', '    if (a[i] == x) return i;'],
+    S3('  return -1;'),
+    S3('}')
+  ],
+  jump: [
+    ['static int jump(int[] a, int x) {', 'int jump(const std::vector<int>& a, int x) {', 'static int Jump(int[] a, int x) {'],
+    ['  int n = a.length, step = (int) Math.sqrt(n);', '  int n = a.size(), step = (int)sqrt(n);', '  int n = a.Length, step = (int)Math.Sqrt(n);'],
+    S3('  int prev = 0;'),
+    ['  while (a[Math.min(prev + step, n) - 1] < x) {', '  while (a[std::min(prev + step, n) - 1] < x) {', '  while (a[Math.Min(prev + step, n) - 1] < x) {'],
+    S3('    prev += step;'),
+    S3('    if (prev >= n) return -1;'),
+    S3('  }'),
+    ['  for (int i = prev; i < Math.min(prev + step, n); i++)', '  for (int i = prev; i < std::min(prev + step, n); i++)', '  for (int i = prev; i < Math.Min(prev + step, n); i++)'],
+    S3('    if (a[i] == x) return i;'),
+    S3('  return -1;'),
+    S3('}')
+  ],
+  binary: [
+    ['static int binary(int[] a, int x) {', 'int binary(const std::vector<int>& a, int x) {', 'static int Binary(int[] a, int x) {'],
+    ['  int lo = 0, hi = a.length - 1;', '  int lo = 0, hi = (int)a.size() - 1;', '  int lo = 0, hi = a.Length - 1;'],
+    S3('  while (lo <= hi) {'),
+    S3('    int mid = (lo + hi) / 2;'),
+    S3('    if (a[mid] == x) return mid;'),
+    S3('    if (a[mid] < x) lo = mid + 1;'),
+    S3('    else hi = mid - 1;'),
+    S3('  }'),
+    S3('  return -1;'),
+    S3('}')
+  ],
+  interpolation: [
+    ['static int interpolation(int[] a, int x) {', 'int interpolation(const std::vector<int>& a, int x) {', 'static int Interpolation(int[] a, int x) {'],
+    ['  int lo = 0, hi = a.length - 1;', '  int lo = 0, hi = (int)a.size() - 1;', '  int lo = 0, hi = a.Length - 1;'],
+    S3('  while (lo <= hi && x >= a[lo] && x <= a[hi]) {'),
+    S3('    if (lo == hi) return a[lo] == x ? lo : -1;'),
+    S3('    int pos = lo + (x - a[lo]) * (hi - lo) / (a[hi] - a[lo]);'),
+    S3('    if (a[pos] == x) return pos;'),
+    S3('    if (a[pos] < x) lo = pos + 1;'),
+    S3('    else hi = pos - 1;'),
+    S3('  }'),
+    S3('  return -1;'),
+    S3('}')
+  ],
+
+  bfs: [
+    ['static List<Integer> bfs(int start, int goal) {', 'std::vector<int> bfs(int start, int goal) {', 'static List<int> Bfs(int start, int goal) {'],
+    ['  Queue<Integer> queue = new ArrayDeque<>(List.of(start)); Set<Integer> seen = new HashSet<>(List.of(start));',
+     '  std::queue<int> queue; queue.push(start); std::set<int> seen{start};',
+     '  var queue = new Queue<int>(new[] { start }); var seen = new HashSet<int> { start };'],
+    ['  while (!queue.isEmpty()) {', '  while (!queue.empty()) {', '  while (queue.Count > 0) {'],
+    ['    int cur = queue.poll();', '    int cur = queue.front(); queue.pop();', '    int cur = queue.Dequeue();'],
+    ['    if (cur == goal) return path(cur);', '    if (cur == goal) return path(cur);', '    if (cur == goal) return Path(cur);'],
+    ['    for (int nb : neighbors(cur))', '    for (int nb : neighbors(cur))', '    foreach (int nb in Neighbors(cur))'],
+    ['      if (seen.add(nb)) { parent.put(nb, cur); queue.add(nb); }',
+     '      if (seen.insert(nb).second) { parent[nb] = cur; queue.push(nb); }',
+     '      if (seen.Add(nb)) { parent[nb] = cur; queue.Enqueue(nb); }'],
+    S3('  }'),
+    ['  return null;', '  return {};', '  return null;'],
+    S3('}')
+  ],
+  dfs: [
+    ['static boolean dfs(int cur) {', 'bool dfs(int cur) {', 'static bool Dfs(int cur) {'],
+    [null, null, null],
+    S3('  if (cur == goal) return true;'),
+    ['  seen.add(cur);', '  seen.insert(cur);', '  seen.Add(cur);'],
+    ['  for (int nb : neighbors(cur))', '  for (int nb : neighbors(cur))', '  foreach (int nb in Neighbors(cur))'],
+    ['    if (!seen.contains(nb) && dfs(nb)) return true;', '    if (!seen.count(nb) && dfs(nb)) return true;', '    if (!seen.Contains(nb) && Dfs(nb)) return true;'],
+    S3('  return false;'),
+    S3('}')
+  ],
+  astar: [
+    ['static List<Integer> astar(int start, int goal) {', 'std::vector<int> astar(int start, int goal) {', 'static List<int> AStar(int start, int goal) {'],
+    ['  List<Integer> open = new ArrayList<>(List.of(start)); g.put(start, 0);', '  std::vector<int> open{start}; g[start] = 0;', '  var open = new List<int> { start }; g[start] = 0;'],
+    ['  while (!open.isEmpty()) {', '  while (!open.empty()) {', '  while (open.Count > 0) {'],
+    ['    int cur = popMin(open, n -> g.get(n) + h(n, goal));', '    int cur = popMin(open, [&](int n) { return g[n] + h(n, goal); });', '    int cur = PopMin(open, n => g[n] + H(n, goal));'],
+    ['    if (cur == goal) return path(cur);', '    if (cur == goal) return path(cur);', '    if (cur == goal) return Path(cur);'],
+    ['    for (int nb : neighbors(cur))', '    for (int nb : neighbors(cur))', '    foreach (int nb in Neighbors(cur))'],
+    ['      if (g.get(cur) + 1 < g.getOrDefault(nb, Integer.MAX_VALUE)) { g.put(nb, g.get(cur) + 1); parent.put(nb, cur); open.add(nb); }',
+     '      if (g[cur] + 1 < (g.count(nb) ? g[nb] : INT_MAX)) { g[nb] = g[cur] + 1; parent[nb] = cur; open.push_back(nb); }',
+     '      if (g[cur] + 1 < g.GetValueOrDefault(nb, int.MaxValue)) { g[nb] = g[cur] + 1; parent[nb] = cur; open.Add(nb); }'],
+    S3('  }'),
+    ['  return null;', '  return {};', '  return null;'],
+    S3('}')
+  ]
+};
+
+const PRINT_N = ['  System.out.println(n);', '  std::cout << n << std::endl;', '  Console.WriteLine(n);'];
+const EXTRA_REC = {
+  factorial: {
+    enter: ['static long factorial(int n) {', 'long long factorial(int n) {', 'static long Factorial(int n) {'],
+    base: S3('  if (n <= 1) return 1;'),
+    act: PRINT_N,
+    rec: ['  long r = factorial(n - 1);', '  long long r = factorial(n - 1);', '  long r = Factorial(n - 1);'],
+    ret: {
+      before: ['  return n * factorial(n - 1);', '  return n * factorial(n - 1);', '  return n * Factorial(n - 1);'],
+      after: S3('  return n * r;')
+    }
+  },
+  fib: {
+    enter: ['static int fib(int n) {', 'int fib(int n) {', 'static int Fib(int n) {'],
+    base: S3('  if (n < 2) return n;'),
+    act: PRINT_N,
+    rec1: ['  int a = fib(n - 1);', '  int a = fib(n - 1);', '  int a = Fib(n - 1);'],
+    rec2: ['  int b = fib(n - 2);', '  int b = fib(n - 2);', '  int b = Fib(n - 2);'],
+    ret: S3('  return a + b;')
+  },
+  hanoi: {
+    enter: ['static void hanoi(int n, char a, char c, char b) {', 'void hanoi(int n, char a, char c, char b) {', 'static void Hanoi(int n, char a, char c, char b) {'],
+    base: S3('  if (n == 0) return;'),
+    act: ['  move(n, a, c);', '  move(n, a, c);', '  Move(n, a, c);'],
+    rec1: ['  hanoi(n - 1, a, b, c);', '  hanoi(n - 1, a, b, c);', '  Hanoi(n - 1, a, b, c);'],
+    rec2: ['  hanoi(n - 1, b, c, a);', '  hanoi(n - 1, b, c, a);', '  Hanoi(n - 1, b, c, a);']
+  },
+  perm: {
+    enter: ['static void permute(String path, String rest) {', 'void permute(std::string path, std::string rest) {', 'static void Permute(string path, string rest) {'],
+    act: ['  if (rest.isEmpty()) { System.out.println(path); return; }',
+          '  if (rest.empty()) { std::cout << path << std::endl; return; }',
+          '  if (rest.Length == 0) { Console.WriteLine(path); return; }'],
+    loop: ['  for (char x : rest.toCharArray())', '  for (size_t i = 0; i < rest.size(); i++)', '  foreach (char x in rest)'],
+    rec: ['    permute(path + x, rest.replaceFirst(String.valueOf(x), ""));',
+          '    permute(path + rest[i], rest.substr(0, i) + rest.substr(i + 1));',
+          '    Permute(path + x, rest.Remove(rest.IndexOf(x), 1));']
+  },
+  overflow: {
+    enter: ['static void f(int n) {', 'void f(int n) {', 'static void F(int n) {'],
+    base: S3('  if (n >= 5) return;'),
+    rec: ['  f(n + 1);', '  f(n + 1);', '  F(n + 1);']
+  },
+  tree: {
+    enter: ['static void tree(double x, double y, double len, double angle, int depth) {',
+            'void tree(double x, double y, double len, double angle, int depth) {',
+            'static void Tree(double x, double y, double len, double angle, int depth) {'],
+    base: S3('  if (depth == 0) return;'),
+    tip: ['  double x2 = x + len * Math.cos(angle), y2 = y - len * Math.sin(angle);',
+          '  double x2 = x + len * cos(angle), y2 = y - len * sin(angle);',
+          '  double x2 = x + len * Math.Cos(angle), y2 = y - len * Math.Sin(angle);'],
+    act: ['  drawLine(x, y, x2, y2);', '  drawLine(x, y, x2, y2);', '  DrawLine(x, y, x2, y2);'],
+    rec1: ['  tree(x2, y2, len * 0.72, angle + 0.45, depth - 1);', '  tree(x2, y2, len * 0.72, angle + 0.45, depth - 1);', '  Tree(x2, y2, len * 0.72, angle + 0.45, depth - 1);'],
+    rec2: ['  tree(x2, y2, len * 0.72, angle - 0.45, depth - 1);', '  tree(x2, y2, len * 0.72, angle - 0.45, depth - 1);', '  Tree(x2, y2, len * 0.72, angle - 0.45, depth - 1);']
+  },
+  sierpinski: {
+    enter: ['static void sierpinski(Point a, Point b, Point c, int depth) {',
+            'void sierpinski(Point a, Point b, Point c, int depth) {',
+            'static void Sierpinski(Point a, Point b, Point c, int depth) {'],
+    base: S3('  if (depth == 0) return;'),
+    mids: ['  Point ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);', '  Point ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);', '  Point ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);'],
+    act: ['  drawTriangle(a, b, c);', '  drawTriangle(a, b, c);', '  DrawTriangle(a, b, c);'],
+    rec1: ['  sierpinski(a, ab, ca, depth - 1);', '  sierpinski(a, ab, ca, depth - 1);', '  Sierpinski(a, ab, ca, depth - 1);'],
+    rec2: ['  sierpinski(ab, b, bc, depth - 1);', '  sierpinski(ab, b, bc, depth - 1);', '  Sierpinski(ab, b, bc, depth - 1);'],
+    rec3: ['  sierpinski(ca, bc, c, depth - 1);', '  sierpinski(ca, bc, c, depth - 1);', '  Sierpinski(ca, bc, c, depth - 1);']
+  },
+  koch: {
+    enter: ['static void koch(Point a, Point b, int depth) {', 'void koch(Point a, Point b, int depth) {', 'static void Koch(Point a, Point b, int depth) {'],
+    act: ['  if (depth == 0) { drawLine(a, b); return; }', '  if (depth == 0) { drawLine(a, b); return; }', '  if (depth == 0) { DrawLine(a, b); return; }'],
+    split: ['  Point[] s = split(a, b);', '  auto s = split(a, b);', '  Point[] s = Split(a, b);'],
+    rec: ['  koch(a, s[0], depth - 1); koch(s[0], s[1], depth - 1);', '  koch(a, s[0], depth - 1); koch(s[0], s[1], depth - 1);', '  Koch(a, s[0], depth - 1); Koch(s[0], s[1], depth - 1);'],
+    rec2: ['  koch(s[1], s[2], depth - 1); koch(s[2], b, depth - 1);', '  koch(s[1], s[2], depth - 1); koch(s[2], b, depth - 1);', '  Koch(s[1], s[2], depth - 1); Koch(s[2], b, depth - 1);']
+  }
+};
+
+// строки статичных вкладок: добавляем три языка по номеру строки
+function extraStatic(key, rows) {
+  const t = EXTRA_STATIC[key] || [];
+  return rows.map((r, i) => [r[0], r[1], r[2], ...(t[i] || [null, null, null])]);
+}
+
+// строки рекурсии: по ключу строки; закрывающая скобка и комментарии общие для всех языков
+function extraRec(key, rows, order) {
+  const tbl = EXTRA_REC[key] || {};
+  return rows.map(r => {
+    let e = r[3] && tbl[r[3]];
+    if (e && !Array.isArray(e)) e = e[order] || e.before;
+    if (!e) e = r[0] === '}' ? S3('}') : String(r[0]).startsWith('//') ? S3(r[0]) : [null, null, null];
+    return [r[0], r[1], r[2], e[0], e[1], e[2], r[3]];     // ключ строки переезжает в конец
+  });
+}
+</script>
+<script>
+'use strict';
+/* Вкладка «Рекурсия».
+   R(ключ, js, python, php): строка кода на трёх языках. Ключ связывает строку с событием (at).
+   null = в языке строки нет; php не указан = как js. */
+const MAX_STEPS = 6000;
+const ORDER_NAMES = { before: 'до вызовов', between: 'между вызовами', after: 'после вызовов', any: '' };
+const R = (k, js, py, php) => [js, py, php === undefined ? js : php, k];
+const slot = (order, name, row) => (order === name ? [row] : []);
+const END = R(null, '}', null);
+const midPt = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+
+const HINT3 = {
+  before: 'Действие стоит до вызовов: узел срабатывает при входе, порядок сверху вниз.',
+  between: 'Действие между вызовами: сначала левая часть, потом узел, потом правая.',
+  after: 'Действие стоит после вызовов: узел срабатывает при выходе, порядок снизу вверх.'
+};
+
+const ALGOS = {
+  factorial: {
+    title: 'Факториал', kind: 'calls', fn: 'factorial', act: 'Вывод n', gap: 44,
+    param: { label: 'n', min: 1, max: 12, def: 5 }, orders: ['before', 'after'],
+    label: a => a[0],
+    hints: {
+      before: 'Число выводится до рекурсивного вызова: спускаемся вниз и печатаем 5 4 3 2 1.',
+      after: 'Число выводится после возврата: сначала спуск до базы, потом печать 1 2 3 4 5.'
+    },
+    rows: o => [
+      R('enter', 'function factorial(n) {', 'def factorial(n):', 'function factorial($n) {'),
+      R('base', '  if (n <= 1) return 1;', '    if n <= 1: return 1', '  if ($n <= 1) return 1;'),
+      ...slot(o, 'before', R('act', '  console.log(n);', '    print(n)', '  echo $n;')),
+      ...(o === 'before'
+        ? [R('ret', '  return n * factorial(n - 1);', '    return n * factorial(n - 1)', '  return $n * factorial($n - 1);')]
+        : [R('rec', '  const r = factorial(n - 1);', '    r = factorial(n - 1)', '  $r = factorial($n - 1);'),
+           R('act', '  console.log(n);', '    print(n)', '  echo $n;'),
+           R('ret', '  return n * r;', '    return n * r', '  return $n * $r;')]),
+      END
+    ],
+    gen: function* (n, order) {
+      let c = 0;
+      function* f(k, p) {
+        const id = ++c;
+        yield { t: 'call', id, p, args: [k], at: 'enter' };
+        if (k <= 1) { yield { t: 'ret', id, v: 1, at: 'base' }; return 1; }
+        if (order === 'before') yield { t: 'act', id, text: String(k), at: 'act' };
+        const r = yield* f(k - 1, id);
+        if (order === 'after') yield { t: 'act', id, text: String(k), at: 'act' };
+        const v = k * r;
+        yield { t: 'ret', id, v, at: 'ret' };
+        return v;
+      }
+      yield* f(n, 0);
+    }
+  },
+
+  fib: {
+    title: 'Фибоначчи', kind: 'calls', fn: 'fib', act: 'Вывод n', gap: 44,
+    param: { label: 'n', min: 1, max: 10, def: 5 }, orders: ['before', 'between', 'after'],
+    label: a => a[0], hints: HINT3,
+    rows: o => [
+      R('enter', 'function fib(n) {', 'def fib(n):', 'function fib($n) {'),
+      R('base', '  if (n < 2) return n;', '    if n < 2: return n', '  if ($n < 2) return $n;'),
+      ...slot(o, 'before', R('act', '  console.log(n);', '    print(n)', '  echo $n;')),
+      R('rec1', '  const a = fib(n - 1);', '    a = fib(n - 1)', '  $a = fib($n - 1);'),
+      ...slot(o, 'between', R('act', '  console.log(n);', '    print(n)', '  echo $n;')),
+      R('rec2', '  const b = fib(n - 2);', '    b = fib(n - 2)', '  $b = fib($n - 2);'),
+      ...slot(o, 'after', R('act', '  console.log(n);', '    print(n)', '  echo $n;')),
+      R('ret', '  return a + b;', '    return a + b', '  return $a + $b;'),
+      END
+    ],
+    gen: function* (n, order) {
+      let c = 0;
+      function* f(k, p) {
+        const id = ++c;
+        yield { t: 'call', id, p, args: [k], at: 'enter' };
+        if (k < 2) { yield { t: 'ret', id, v: k, at: 'base' }; return k; }
+        const act = () => ({ t: 'act', id, text: String(k), at: 'act' });
+        if (order === 'before') yield act();
+        const x = yield* f(k - 1, id);
+        if (order === 'between') yield act();
+        const y = yield* f(k - 2, id);
+        if (order === 'after') yield act();
+        yield { t: 'ret', id, v: x + y, at: 'ret' };
+        return x + y;
+      }
+      yield* f(n, 0);
+    }
+  },
+
+  hanoi: {
+    title: 'Ханойские башни', kind: 'calls', fn: 'hanoi', act: 'Ход диска', gap: 44,
+    param: { label: 'дисков', min: 1, max: 5, def: 3 }, orders: ['before', 'between', 'after'],
+    label: a => a[0], outLabel: 'Ходы',
+    pegs0: n => [Array.from({ length: n }, (_, j) => n - j), [], []],
+    hints: {
+      before: 'Ход до рекурсии: неверно. Большой диск двигают, пока на нём лежат другие (красные ходы).',
+      between: 'Верно: n-1 дисков на запасной стержень, затем большой диск, затем n-1 дисков сверху.',
+      after: 'Ход после рекурсии: неверно, ходы нарушают правила (красные).'
+    },
+    rows: o => [
+      R('enter', 'function hanoi(n, a, c, b) {', 'def hanoi(n, a, c, b):', 'function hanoi($n, $a, $c, $b) {'),
+      R('base', '  if (n === 0) return;', '    if n == 0: return', '  if ($n === 0) return;'),
+      ...slot(o, 'before', R('act', '  move(n, a, c);', '    move(n, a, c)', '  move($n, $a, $c);')),
+      R('rec1', '  hanoi(n - 1, a, b, c);', '    hanoi(n - 1, a, b, c)', '  hanoi($n - 1, $a, $b, $c);'),
+      ...slot(o, 'between', R('act', '  move(n, a, c);', '    move(n, a, c)', '  move($n, $a, $c);')),
+      R('rec2', '  hanoi(n - 1, b, c, a);', '    hanoi(n - 1, b, c, a)', '  hanoi($n - 1, $b, $c, $a);'),
+      ...slot(o, 'after', R('act', '  move(n, a, c);', '    move(n, a, c)', '  move($n, $a, $c);')),
+      END
+    ],
+    gen: function* (n, order) {
+      const pegs = { A: Array.from({ length: n }, (_, j) => n - j), B: [], C: [] };
+      const snap = () => ['A', 'B', 'C'].map(k => [...pegs[k]]);
+      let c = 0;
+      function* h(k, a, to, via, p) {
+        const id = ++c;
+        yield { t: 'call', id, p, args: [k, a, to, via], at: 'enter' };
+        if (k === 0) { yield { t: 'ret', id, v: null, at: 'base' }; return; }
+        const move = function* () {
+          const bad = pegs[a].at(-1) !== k || (pegs[to].length > 0 && pegs[to].at(-1) < k);
+          for (const key in pegs) { const ix = pegs[key].indexOf(k); if (ix >= 0) pegs[key].splice(ix, 1); }
+          pegs[to].push(k);
+          yield { t: 'act', id, text: `диск ${k}: ${a}→${to}`, bad, pegs: snap(), at: 'act' };
+        };
+        if (order === 'before') yield* move();
+        yield* h(k - 1, a, via, to, id);
+        if (order === 'between') yield* move();
+        yield* h(k - 1, via, to, a, id);
+        if (order === 'after') yield* move();
+        yield { t: 'ret', id, v: null, at: 'rec2' };
+      }
+      yield* h(n, 'A', 'C', 'B', 0);
+    }
+  },
+
+  perm: {
+    title: 'Перестановки', kind: 'calls', fn: 'permute', act: 'Вывод', gap: 58, quote: true,
+    param: { label: 'букв', min: 1, max: 5, def: 3 }, orders: ['any'],
+    label: a => a[0] || '∅', outLabel: 'Перестановки',
+    hints: { any: 'Перебор с возвратом: на каждом уровне выбираем букву из оставшихся, на листе выводим результат.' },
+    rows: () => [
+      R('enter', 'function permute(path, rest) {', 'def permute(path, rest):', 'function permute($path, $rest) {'),
+      R('act', '  if (rest === "") { console.log(path); return; }', '    if not rest: print(path); return',
+        '  if ($rest === "") { echo $path; return; }'),
+      R('loop', '  for (const x of rest)', '    for x in rest:', '  foreach (str_split($rest) as $x)'),
+      R('rec', '    permute(path + x, rest.replace(x, ""));', '        permute(path + x, rest.replace(x, "", 1))',
+        '    permute($path . $x, preg_replace("/$x/", "", $rest, 1));'),
+      END
+    ],
+    gen: function* (n) {
+      let c = 0;
+      function* p(path, rest, par) {
+        const id = ++c;
+        yield { t: 'call', id, p: par, args: [path, rest], at: 'enter' };
+        if (!rest) {
+          yield { t: 'act', id, text: path, at: 'act' };
+          yield { t: 'ret', id, v: null, at: 'act' };
+          return;
+        }
+        for (const x of rest) yield* p(path + x, rest.replace(x, ''), id);
+        yield { t: 'ret', id, v: null, at: 'rec' };
+      }
+      yield* p('', 'ABCDE'.slice(0, n), 0);
+    }
+  },
+
+  overflow: {
+    title: 'Переполнение стека', kind: 'calls', fn: 'f', act: '', gap: 44,
+    optLabel: 'добавить условие остановки',
+    param: { label: 'лимит стека', min: 6, max: 20, def: 8 }, orders: ['any'],
+    label: a => a[0],
+    hints: { any: 'Без условия остановки вызовы не кончаются, и стек растёт до лимита среды. Включите галочку: рекурсия остановится сама.' },
+    rows: (o, stop, lim) => [
+      R(null, `// лимит стека: ${lim} вызовов (задаёт среда, не код)`,
+              `# лимит стека: ${lim} вызовов (sys.setrecursionlimit)`),
+      R('enter', 'function f(n) {', 'def f(n):', 'function f($n) {'),
+      ...(stop ? [R('base', '  if (n >= 5) return;', '    if n >= 5: return', '  if ($n >= 5) return;')] : []),
+      R('rec', '  return f(n + 1);', '    return f(n + 1)', '  return f($n + 1);'),
+      END
+    ],
+    gen: function* (lim, order, stop) {
+      let c = 0, failed = false;
+      function* f(k, p) {
+        const id = ++c;
+        yield { t: 'call', id, p, args: [k], at: 'enter' };
+        if (stop && k >= 5) { yield { t: 'ret', id, v: null, at: 'base' }; return; }
+        if (c >= lim) {
+          failed = true;
+          yield { t: 'err', id, text: 'RecursionError: превышена максимальная глубина рекурсии', at: 'rec' };
+          return;
+        }
+        yield* f(k + 1, id);
+        if (!failed) yield { t: 'ret', id, v: null, at: 'rec' };
+      }
+      yield* f(1, 0);
+    }
+  },
+
+  tree: {
+    title: 'Фрактал: дерево', kind: 'canvas', act: 'Рисование ствола',
+    param: { label: 'глубина', min: 1, max: 10, def: 6 }, orders: ['before', 'between', 'after'],
+    hints: {
+      before: 'Ствол до веток: дерево растёт от корня.',
+      between: 'Ствол между ветками: сначала вся левая часть, потом ствол, потом правая.',
+      after: 'Ствол после веток: сначала кончики, ствол рисуется последним.'
+    },
+    rows: o => [
+      R('enter', 'function tree(x, y, len, angle, depth) {', 'def tree(x, y, length, angle, depth):', 'function tree($x, $y, $len, $angle, $depth) {'),
+      R('base', '  if (depth === 0) return;', '    if depth == 0: return', '  if ($depth === 0) return;'),
+      R('tip', '  const [x2, y2] = tip(x, y, len, angle);', '    x2, y2 = tip(x, y, length, angle)', '  [$x2, $y2] = tip($x, $y, $len, $angle);'),
+      ...slot(o, 'before', R('act', '  drawLine(x, y, x2, y2);', '    draw_line(x, y, x2, y2)', '  drawLine($x, $y, $x2, $y2);')),
+      R('rec1', '  tree(x2, y2, len * 0.72, angle + 0.45, depth - 1);', '    tree(x2, y2, length * 0.72, angle + 0.45, depth - 1)', '  tree($x2, $y2, $len * 0.72, $angle + 0.45, $depth - 1);'),
+      ...slot(o, 'between', R('act', '  drawLine(x, y, x2, y2);', '    draw_line(x, y, x2, y2)', '  drawLine($x, $y, $x2, $y2);')),
+      R('rec2', '  tree(x2, y2, len * 0.72, angle - 0.45, depth - 1);', '    tree(x2, y2, length * 0.72, angle - 0.45, depth - 1)', '  tree($x2, $y2, $len * 0.72, $angle - 0.45, $depth - 1);'),
+      ...slot(o, 'after', R('act', '  drawLine(x, y, x2, y2);', '    draw_line(x, y, x2, y2)', '  drawLine($x, $y, $x2, $y2);')),
+      END
+    ],
+    gen: function* (D, order) {
+      function* g(x, y, len, ang, d) {
+        if (d === 0) return;
+        const x2 = x + len * Math.cos(ang), y2 = y - len * Math.sin(ang);
+        const e = { t: 'draw', shape: 'line', pts: [[x, y], [x2, y2]], w: Math.max(1, d * 0.9), lvl: D - d + 1, at: 'act' };
+        if (order === 'before') yield e;
+        yield* g(x2, y2, len * 0.72, ang + 0.45, d - 1);
+        if (order === 'between') yield e;
+        yield* g(x2, y2, len * 0.72, ang - 0.45, d - 1);
+        if (order === 'after') yield e;
+      }
+      yield* g(300, 470, 105, Math.PI / 2, D);
+    }
+  },
+
+  sierpinski: {
+    title: 'Фрактал: треугольник Серпинского', kind: 'canvas', act: 'Рисование треугольника',
+    param: { label: 'глубина', min: 1, max: 7, def: 5 }, orders: ['before', 'between', 'after'],
+    hints: {
+      before: 'Треугольник до вызовов: сначала большие, потом всё мельче.',
+      between: 'Треугольник после первого вызова и до остальных двух.',
+      after: 'Треугольник после вызовов: сначала самые мелкие, большой последним.'
+    },
+    rows: o => [
+      R('enter', 'function sierpinski(a, b, c, depth) {', 'def sierpinski(a, b, c, depth):', 'function sierpinski($a, $b, $c, $depth) {'),
+      R('base', '  if (depth === 0) return;', '    if depth == 0: return', '  if ($depth === 0) return;'),
+      R('mids', '  const [ab, bc, ca] = mids(a, b, c);', '    ab, bc, ca = mids(a, b, c)', '  [$ab, $bc, $ca] = mids($a, $b, $c);'),
+      ...slot(o, 'before', R('act', '  drawTriangle(a, b, c);', '    draw_triangle(a, b, c)', '  drawTriangle($a, $b, $c);')),
+      R('rec1', '  sierpinski(a, ab, ca, depth - 1);', '    sierpinski(a, ab, ca, depth - 1)', '  sierpinski($a, $ab, $ca, $depth - 1);'),
+      ...slot(o, 'between', R('act', '  drawTriangle(a, b, c);', '    draw_triangle(a, b, c)', '  drawTriangle($a, $b, $c);')),
+      R('rec2', '  sierpinski(ab, b, bc, depth - 1);', '    sierpinski(ab, b, bc, depth - 1)', '  sierpinski($ab, $b, $bc, $depth - 1);'),
+      R('rec3', '  sierpinski(ca, bc, c, depth - 1);', '    sierpinski(ca, bc, c, depth - 1)', '  sierpinski($ca, $bc, $c, $depth - 1);'),
+      ...slot(o, 'after', R('act', '  drawTriangle(a, b, c);', '    draw_triangle(a, b, c)', '  drawTriangle($a, $b, $c);')),
+      END
+    ],
+    gen: function* (D, order) {
+      function* s(a, b, c, d) {
+        if (d === 0) return;
+        const ab = midPt(a, b), bc = midPt(b, c), ca = midPt(c, a);
+        const e = { t: 'draw', shape: 'tri', pts: [a, b, c], w: 1.2, lvl: D - d + 1, at: 'act' };
+        if (order === 'before') yield e;
+        yield* s(a, ab, ca, d - 1);
+        if (order === 'between') yield e;
+        yield* s(ab, b, bc, d - 1);
+        yield* s(ca, bc, c, d - 1);
+        if (order === 'after') yield e;
+      }
+      yield* s([300, 20], [50, 455], [550, 455], D);
+    }
+  },
+
+  koch: {
+    title: 'Фрактал: кривая Коха', kind: 'canvas', act: 'Рисование отрезка',
+    param: { label: 'глубина', min: 0, max: 6, def: 3 }, orders: ['any'],
+    hints: { any: 'Каждый отрезок заменяется четырьмя. Рисуются только отрезки базового уровня, слева направо.' },
+    rows: () => [
+      R('enter', 'function koch(a, b, depth) {', 'def koch(a, b, depth):', 'function koch($a, $b, $depth) {'),
+      R('act', '  if (depth === 0) return drawLine(a, b);', '    if depth == 0: return draw_line(a, b)', '  if ($depth === 0) return drawLine($a, $b);'),
+      R('split', '  const [p, q, r] = split(a, b);', '    p, q, r = split(a, b)', '  [$p, $q, $r] = split($a, $b);'),
+      R('rec', '  koch(a, p, depth - 1); koch(p, q, depth - 1);', '    koch(a, p, depth - 1); koch(p, q, depth - 1)', '  koch($a, $p, $depth - 1); koch($p, $q, $depth - 1);'),
+      R('rec2', '  koch(q, r, depth - 1); koch(r, b, depth - 1);', '    koch(q, r, depth - 1); koch(r, b, depth - 1)', '  koch($q, $r, $depth - 1); koch($r, $b, $depth - 1);'),
+      END
+    ],
+    gen: function* (D) {
+      function* k(a, b, d) {
+        if (d === 0) { yield { t: 'draw', shape: 'line', pts: [a, b], w: 1.5, at: 'act' }; return; }
+        const dx = (b[0] - a[0]) / 3, dy = (b[1] - a[1]) / 3;
+        const p = [a[0] + dx, a[1] + dy], r = [a[0] + 2 * dx, a[1] + 2 * dy];
+        const q = [p[0] + dx * 0.5 + dy * 0.866, p[1] + dy * 0.5 - dx * 0.866];
+        yield* k(a, p, d - 1); yield* k(p, q, d - 1); yield* k(q, r, d - 1); yield* k(r, b, d - 1);
+      }
+      yield* k([40, 380], [560, 380], D);
+    }
+  }
+};
+
+const S = { a: null, layout: null, drawn: 0, fresh: true, P: 0 };
+
+function rebuild() {
+  const a = S.a, P = +$('rparam').value, order = $('rorder').value || a.orders[0], opt = $('ropt').checked;
+  $('rpv').textContent = P;
+  const hist = []; let cut = false;
+  for (const e of a.gen(P, order, opt)) {
+    if (hist.length >= MAX_STEPS) { cut = true; break; }
+    hist.push(e);
+  }
+  const rows = extraRec(S.key, a.rows(order, opt, P), order);
+  const idx = {};
+  rows.forEach((r, n) => { if (r[6] && !(r[6] in idx)) idx[r[6]] = n; });
+  let depth = 0;
+  hist.forEach(e => {                       // номер строки и тон звука (выше при большей глубине)
+    e.l = idx[e.at] ?? 0;
+    if (e.t === 'call') depth++;
+    e.f = 200 + depth * 50;
+    if (e.t === 'ret') depth--;
+    e.msg = describe(e); e.err = e.t === 'err' || !!e.bad;
+  });
+  S.P = P; S.drawn = 0; S.fresh = true;
+  if (a.kind === 'calls') S.layout = layoutTree(hist, a);
+  $('hint').textContent = a.hints[order] || a.hints.any + (cut ? ' ' + '(шаги обрезаны лимитом)' : '');
+  load(rows, hist, drawRec);
+}
+
+// позиции узлов считаются один раз по всей истории, поэтому дерево не «прыгает»
+function layoutTree(hist, a) {
+  const nodes = new Map(); let root = null;
+  for (const e of hist) {
+    if (e.t !== 'call') continue;
+    const n = { id: e.id, p: e.p, args: e.args, kids: [], label: a.label(e.args) };
+    nodes.set(e.id, n);
+    if (e.p) nodes.get(e.p).kids.push(n); else root = n;
+  }
+  let leaf = 0, maxD = 0;
+  (function pos(n, d) {
+    n.d = d; maxD = Math.max(maxD, d);
+    if (!n.kids.length) n.x = leaf++;
+    else { n.kids.forEach(k => pos(k, d + 1)); n.x = (n.kids[0].x + n.kids.at(-1).x) / 2; }
+  })(root, 0);
+  for (const n of nodes.values()) { n.X = 30 + n.x * a.gap; n.Y = 30 + n.d * 62; }
+  return { nodes, W: Math.max(leaf * a.gap + 60, 200), H: (maxD + 1) * 62 + 30 };
+}
+
+const fmt = (a, args) => args.map(x => (a.quote ? `"${x}"` : x)).join(', ');
+
+function describe(ev) {
+  const a = S.a;
+  switch (ev.t) {
+    case 'call': return `Вызов ${a.fn}(${fmt(a, ev.args)})`;
+    case 'ret':
+      if (ev.at === 'base') return `Базовый случай → ${ev.v ?? 'возврат'}`;
+      return ev.v == null ? 'Возврат из вызова' : `Возврат значения ${ev.v}`;
+    case 'act': return `${a.act}: ${ev.text}` + (ev.bad ? ' — нарушение правил!' : '');
+    case 'err': return ev.text;
+    default: return `${ev.shape === 'tri' ? 'Рисуем треугольник' : 'Рисуем отрезок'}` + (ev.lvl ? `, уровень ${ev.lvl}` : '');
+  }
+}
+
+function drawRec(ev) { if (S.a.kind === 'calls') renderCalls(ev); else renderCanvas(ev); }
+
+function renderCalls(ev) {
+  const a = S.a, { nodes, W, H } = S.layout;
+  const seen = new Set(), val = new Map(), stack = [], out = [];
+  let pegs = a.pegs0 ? a.pegs0(S.P) : null, prevRet = false;
+
+  for (let k = 0; k <= E.i; k++) {           // стек и состояние узлов - проигрыванием истории
+    const e = E.hist[k];
+    if (prevRet) { stack.pop(); prevRet = false; }
+    if (e.t === 'call') { seen.add(e.id); stack.push({ args: e.args }); }
+    else if (e.t === 'ret') { const f = stack.at(-1); f.done = true; f.v = e.v; val.set(e.id, e.v); prevRet = true; }
+    else if (e.t === 'act') { out.push(e); if (e.pegs) pegs = e.pegs; }
+  }
+
+  let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g>`;
+  for (const n of nodes.values()) {
+    if (!seen.has(n.id) || !n.p) continue;
+    const q = nodes.get(n.p);
+    svg += `<line x1="${q.X}" y1="${q.Y + 14}" x2="${n.X}" y2="${n.Y - 14}"/>`;
+  }
+  svg += '</g>';
+  for (const n of nodes.values()) {
+    if (!seen.has(n.id)) continue;
+    const cls = n.id === ev.id ? 'active' : val.has(n.id) ? 'done' : 'open';
+    const w = Math.max(30, n.label.length * 7 + 14), v = val.get(n.id);
+    svg += `<g class="n ${cls}"><title>${esc(a.fn)}(${esc(fmt(a, n.args))})</title>` +
+      `<rect x="${n.X - w / 2}" y="${n.Y - 14}" width="${w}" height="28" rx="8"/>` +
+      `<text x="${n.X}" y="${n.Y + 4}">${esc(n.label)}</text>` +
+      (v != null ? `<text class="v" x="${n.X}" y="${n.Y + 28}">${esc(v)}</text>` : '') + '</g>';
+  }
+  const box = $('treebox');
+  box.innerHTML = svg + '</svg>';
+  const cur = nodes.get(ev.id);
+  if (cur) box.scrollTo({ left: cur.X - box.clientWidth / 2, top: cur.Y - box.clientHeight / 2 });
+
+  $('stack').innerHTML = [...stack].reverse().map((f, j) =>
+    `<div class="frame${f.done ? ' done' : ''}${j === 0 ? ' top' : ''}">${esc(a.fn)}(${esc(fmt(a, f.args))})` +
+    `${f.done ? ' → ' + (f.v == null ? 'готово' : esc(f.v)) : ''}</div>`).join('');
+
+  let ex = '';
+  if (pegs) ex += '<div class="pegs">' + pegs.map((p, j) =>
+    `<div class="peg"><div class="disks">${p.map(d =>
+      `<div class="disk" style="width:${24 + d * 20}px;background:hsl(${d * 55} 70% 55%)">${d}</div>`).join('')}</div><b>${'ABC'[j]}</b></div>`).join('') + '</div>';
+  if (out.length) ex += `<div class="out"><h3>${a.outLabel || 'Вывод'}</h3>` +
+    out.map(e => `<span class="${e.bad ? 'bad' : ''}">${esc(e.text)}</span>`).join('') + '</div>';
+  $('extra').innerHTML = ex;
+}
+
+function shape(c, e, t, hl) {
+  c.strokeStyle = hl ? '#fff' : `hsl(${t * 280} 80% 60%)`;
+  c.lineWidth = hl ? 3 : e.w;
+  c.beginPath();
+  e.pts.forEach((p, j) => (j ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+  if (e.shape === 'tri') c.closePath();
+  c.stroke();
+}
+
+// рисуем только новые фигуры; при шаге назад перерисовываем с нуля
+function renderCanvas(ev) {
+  const c = $('cv').getContext('2d'), h = $('hl').getContext('2d');
+  if (E.i + 1 < S.drawn || S.fresh) { c.clearRect(0, 0, 600, 480); S.drawn = 0; S.fresh = false; }
+  for (; S.drawn <= E.i; S.drawn++) shape(c, E.hist[S.drawn], S.drawn / E.hist.length, false);
+  h.clearRect(0, 0, 600, 480);
+  shape(h, ev, 1, true);
+}
+
+function setAlgo(key) {
+  const a = S.a = ALGOS[key], p = a.param;
+  S.key = key;
+  Object.assign($('rparam'), { min: p.min, max: p.max, value: p.def });
+  $('rplabel').textContent = p.label;
+  $('rorder').innerHTML = '';
+  a.orders.forEach(o => $('rorder').add(new Option(`${a.act}: ${ORDER_NAMES[o]}`, o)));
+  $('rowrap').hidden = a.orders.length < 2;
+  $('roptwrap').hidden = !a.optLabel;
+  $('roptlabel').textContent = a.optLabel || '';
+  $('ropt').checked = false;
+  showViews(a.kind === 'calls' ? 'callsView' : 'canvasView');
+  rebuild();
+}
+
+Object.entries(ALGOS).forEach(([k, a]) => $('ralgo').add(new Option(a.title, k)));
+$('ralgo').onchange = e => setAlgo(e.target.value);
+$('rparam').oninput = $('rorder').onchange = $('ropt').onchange = rebuild;
+TABS.recursion = { init: () => setAlgo($('ralgo').value) };
+
+// холст рисуем в удвоенном разрешении на «ретина»-экранах, чтобы линии не размывались
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+['cv', 'hl'].forEach(id => {
+  const c = $(id);
+  c.width = 600 * DPR; c.height = 480 * DPR;
+  c.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0);
+});
+</script>
+<script>
+'use strict';
+/* Вкладка «Сортировка». Номер строки l в событии = номер строки в rows (с нуля). */
+const SORTS = {
+  bubble: {
+    title: 'Пузырьком',
+    hint: 'Соседние элементы сравниваются и меняются местами, если стоят неправильно. Самые большие «всплывают» вправо.',
+    rows: [
+      ['function bubble(a) {', 'def bubble(a):', 'function bubble(&$a) {'],
+      ['  for (let i = 0; i < a.length; i++)', '    for i in range(len(a)):', '  for ($i = 0; $i < count($a); $i++)'],
+      ['    for (let j = 0; j < a.length - i - 1; j++)', '        for j in range(len(a) - i - 1):', '    for ($j = 0; $j < count($a) - $i - 1; $j++)'],
+      ['      if (a[j] > a[j + 1])', '            if a[j] > a[j + 1]:', '      if ($a[$j] > $a[$j + 1])'],
+      ['        [a[j], a[j + 1]] = [a[j + 1], a[j]];', '                a[j], a[j + 1] = a[j + 1], a[j]', '        [$a[$j], $a[$j + 1]] = [$a[$j + 1], $a[$j]];'],
+      ['}', null, '}']
+    ],
+    run(a, X) {
+      const n = a.length;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n - i - 1; j++) { X.cmp(j, j + 1, 3); if (a[j] > a[j + 1]) X.swap(j, j + 1, 4); }
+    }
+  },
+  selection: {
+    title: 'Выбором',
+    hint: 'На каждом шаге ищем наименьший из оставшихся и ставим его на своё место.',
+    rows: [
+      ['function selection(a) {', 'def selection(a):', 'function selection(&$a) {'],
+      ['  for (let i = 0; i < a.length - 1; i++) {', '    for i in range(len(a) - 1):', '  for ($i = 0; $i < count($a) - 1; $i++) {'],
+      ['    let m = i;', '        m = i', '    $m = $i;'],
+      ['    for (let j = i + 1; j < a.length; j++)', '        for j in range(i + 1, len(a)):', '    for ($j = $i + 1; $j < count($a); $j++)'],
+      ['      if (a[j] < a[m]) m = j;', '            if a[j] < a[m]: m = j', '      if ($a[$j] < $a[$m]) $m = $j;'],
+      ['    [a[i], a[m]] = [a[m], a[i]];', '        a[i], a[m] = a[m], a[i]', '    [$a[$i], $a[$m]] = [$a[$m], $a[$i]];'],
+      ['  }', null, '  }'],
+      ['}', null, '}']
+    ],
+    run(a, X) {
+      const n = a.length;
+      for (let i = 0; i < n - 1; i++) {
+        let m = i;
+        for (let j = i + 1; j < n; j++) { X.cmp(j, m, 4); if (a[j] < a[m]) m = j; }
+        if (m !== i) X.swap(i, m, 5);
+      }
+    }
+  },
+  insertion: {
+    title: 'Вставками',
+    hint: 'Каждый новый элемент сдвигаем влево, пока он не встанет на своё место среди уже отсортированных.',
+    rows: [
+      ['function insertion(a) {', 'def insertion(a):', 'function insertion(&$a) {'],
+      ['  for (let i = 1; i < a.length; i++)', '    for i in range(1, len(a)):', '  for ($i = 1; $i < count($a); $i++)'],
+      ['    for (let j = i; j > 0; j--) {', '        for j in range(i, 0, -1):', '    for ($j = $i; $j > 0; $j--) {'],
+      ['      if (a[j - 1] <= a[j]) break;', '            if a[j - 1] <= a[j]: break', '      if ($a[$j - 1] <= $a[$j]) break;'],
+      ['      [a[j - 1], a[j]] = [a[j], a[j - 1]];', '            a[j - 1], a[j] = a[j], a[j - 1]', '      [$a[$j - 1], $a[$j]] = [$a[$j], $a[$j - 1]];'],
+      ['    }', null, '    }'],
+      ['}', null, '}']
+    ],
+    run(a, X) {
+      for (let i = 1; i < a.length; i++)
+        for (let j = i; j > 0; j--) { X.cmp(j - 1, j, 3); if (a[j - 1] <= a[j]) break; X.swap(j - 1, j, 4); }
+    }
+  },
+  quick: {
+    title: 'Быстрая (рекурсивная)',
+    hint: 'Берём опорный элемент (последний), меньшие переносим влево, потом так же сортируем левую и правую части.',
+    rows: [
+      ['function quick(a, lo, hi) {', 'def quick(a, lo, hi):', 'function quick(&$a, $lo, $hi) {'],
+      ['  if (lo >= hi) return;', '    if lo >= hi: return', '  if ($lo >= $hi) return;'],
+      ['  const p = a[hi]; let s = lo;', '    p, s = a[hi], lo', '  $p = $a[$hi]; $s = $lo;'],
+      ['  for (let j = lo; j < hi; j++)', '    for j in range(lo, hi):', '  for ($j = $lo; $j < $hi; $j++)'],
+      ['    if (a[j] < p) { [a[s], a[j]] = [a[j], a[s]]; s++; }', '        if a[j] < p: a[s], a[j] = a[j], a[s]; s += 1', '    if ($a[$j] < $p) { [$a[$s], $a[$j]] = [$a[$j], $a[$s]]; $s++; }'],
+      ['  [a[s], a[hi]] = [a[hi], a[s]];', '    a[s], a[hi] = a[hi], a[s]', '  [$a[$s], $a[$hi]] = [$a[$hi], $a[$s]];'],
+      ['  quick(a, lo, s - 1); quick(a, s + 1, hi);', '    quick(a, lo, s - 1); quick(a, s + 1, hi)', '  quick($a, $lo, $s - 1); quick($a, $s + 1, $hi);'],
+      ['}', null, '}']
+    ],
+    run(a, X) {
+      (function q(lo, hi) {
+        if (lo >= hi) return;
+        const p = a[hi]; let s = lo;
+        for (let j = lo; j < hi; j++) {
+          X.cmp(j, hi, 4, true);
+          if (a[j] < p) { if (s !== j) X.swap(s, j, 4); s++; }
+        }
+        if (s !== hi) X.swap(s, hi, 5);
+        q(lo, s - 1); q(s + 1, hi);
+      })(0, a.length - 1);
+    }
+  }
+};
+
+let base = [];                                   // исходный массив: у всех алгоритмов одни и те же данные
+
+function newData() {
+  const n = +$('ssize').value, d = $('sdata').value;
+  base = Array.from({ length: n }, (_, k) => k + 1);
+  if (d === 'rnd') for (let k = n - 1; k > 0; k--) { const r = rnd(k + 1); [base[k], base[r]] = [base[r], base[k]]; }
+  if (d === 'rev') base.reverse();
+  if (d === 'near') for (let k = 0; k < Math.ceil(n / 8); k++) { const x = rnd(n), y = rnd(n); [base[x], base[y]] = [base[y], base[x]]; }
+  buildSort();
+}
+
+function histSort(key) {
+  const a = base.slice(), n = a.length, hist = [], st = { c: 0, s: 0 };
+  const push = (t, i, j, l, msg) => hist.push({
+    t, i, j, l, msg, a: a.slice(), c: st.c, s: st.s, f: i >= 0 ? 200 + a[i] * (1000 / n) : 0
+  });
+  const X = {
+    cmp(i, j, l, pivot) {
+      st.c++;
+      const rel = a[i] < a[j] ? '<' : a[i] > a[j] ? '>' : '=';
+      push('cmp', i, j, l, pivot
+        ? `Сравниваем ${a[i]} с опорным ${a[j]}: ${a[i]} ${rel} ${a[j]}`
+        : `Сравниваем ${a[i]} и ${a[j]}: ${a[i]} ${rel} ${a[j]}`);
+    },
+    swap(i, j, l) {
+      const m = `Меняем местами ${a[i]} и ${a[j]}`;
+      [a[i], a[j]] = [a[j], a[i]]; st.s++;
+      push('swap', i, j, l, m);
+    }
+  };
+  push('start', -1, -1, 0, 'Исходный массив');
+  SORTS[key].run(a, X);
+  push('end', -1, -1, 0, 'Готово: массив отсортирован');
+  return hist;
+}
+
+// число под каждым столбиком показано всегда; размер цифр подстраивается под количество столбиков (--n)
+const barCols = ev => ev.a.map((v, k) => {
+  const c = ev.t === 'end' ? 'd' : (k === ev.i || k === ev.j) ? (ev.t === 'swap' ? 's' : 'c') : '';
+  return `<div class="b ${c}"><i style="height:${(v / ev.a.length) * 100}%"></i><span>${v}</span></div>`;
+}).join('');
+
+const SORT_CX = { bubble: 'O(n²)', selection: 'O(n²)', insertion: 'O(n²), лучший случай O(n)', quick: 'O(n log n), худший O(n²)' };
+const SORT_CFG = {
+  name: 'sort', ALGOS: SORTS, histOf: histSort, cx: SORT_CX,
+  body: e => `<div class="bars" style="--n:${e.a.length}">${barCols(e)}</div>`,
+  stats: e => `Сравнений: ${e.c} · Обменов: ${e.s}`,
+  legend: [['#4dabf7', 'не тронут'], ['#ffd43b', 'сравниваем'], ['#ff6b6b', 'меняем местами'], ['#51cf66', 'готово']],
+  hint: 'Данные у всех алгоритмов одинаковые. Смените данные и сравните: на почти отсортированном массиве вставки почти не делают обменов, а пузырёк всё равно делает все сравнения.'
+};
+const buildSort = () => buildAll(SORT_CFG);
+
+$('sdata').onchange = $('ssize').oninput = $('sshuffle').onclick = newData;
+TABS.sort = { cfg: SORT_CFG, init: newData, rebuild: buildSort };
+</script>
+<script>
+'use strict';
+/* Вкладка «Поиск». Номер строки l в событии = номер строки в rows (с нуля). */
+const FINDS = {
+  linear: {
+    title: 'Линейный',
+    hint: 'Проверяем элементы по порядку, с начала.',
+    rows: [
+      ['function linear(a, x) {', 'def linear(a, x):', 'function linear($a, $x) {'],
+      ['  for (let i = 0; i < a.length; i++)', '    for i in range(len(a)):', '  for ($i = 0; $i < count($a); $i++)'],
+      ['    if (a[i] === x) return i;', '        if a[i] == x: return i', '    if ($a[$i] === $x) return $i;'],
+      ['  return -1;', '    return -1', '  return -1;'],
+      ['}', null, '}']
+    ],
+    run(a, x, add) {
+      add('start', -1, null, null, 1, 'Проверяем элементы по порядку, с начала');
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] === x) { add('found', i, null, null, 2, `a[${i}] = ${a[i]}: нашли`); return; }
+        add('chk', i, null, null, 2, `a[${i}] = ${a[i]}, это не ${x}`);
+      }
+      add('none', -1, null, null, 3, `Числа ${x} нет в массиве`);
+    }
+  },
+  jump: {
+    title: 'Поиск прыжками',
+    hint: 'Прыгаем блоками по √n, пока не найдём блок, где может быть число, затем ищем внутри него.',
+    rows: [
+      ['function jump(a, x) {', 'def jump(a, x):', 'function jump($a, $x) {'],
+      ['  const n = a.length, step = Math.floor(Math.sqrt(n));', '    n = len(a); step = int(n ** 0.5)', '  $n = count($a); $step = (int) floor(sqrt($n));'],
+      ['  let prev = 0;', '    prev = 0', '  $prev = 0;'],
+      ['  while (a[Math.min(prev + step, n) - 1] < x) {', '    while a[min(prev + step, n) - 1] < x:', '  while ($a[min($prev + $step, $n) - 1] < $x) {'],
+      ['    prev += step;', '        prev += step', '    $prev += $step;'],
+      ['    if (prev >= n) return -1;', '        if prev >= n: return -1', '    if ($prev >= $n) return -1;'],
+      ['  }', null, '  }'],
+      ['  for (let i = prev; i < Math.min(prev + step, n); i++)', '    for i in range(prev, min(prev + step, n)):', '  for ($i = $prev; $i < min($prev + $step, $n); $i++)'],
+      ['    if (a[i] === x) return i;', '        if a[i] == x: return i', '    if ($a[$i] === $x) return $i;'],
+      ['  return -1;', '    return -1', '  return -1;'],
+      ['}', null, '}']
+    ],
+    run(a, x, add) {
+      const n = a.length, step = Math.floor(Math.sqrt(n));
+      let prev = 0;
+      add('start', -1, prev, n - 1, 1, `Шаг прыжка = √${n} ≈ ${step}: сначала прыгаем блоками`);
+      for (;;) {
+        const end = Math.min(prev + step, n) - 1;
+        add('chk', end, prev, n - 1, 3, `Прыжок: a[${end}] = ${a[end]}` + (a[end] < x ? `, это меньше ${x}: прыгаем дальше` : `, это не меньше ${x}: искомое в этом блоке`), 'прыжок');
+        if (a[end] >= x) break;
+        prev += step;
+        add('chk', -1, prev, n - 1, 4, `Переходим к следующему блоку: начало ${prev}`);
+        if (prev >= n) { add('none', -1, prev, n - 1, 5, `Дошли до конца: числа ${x} нет в массиве`); return; }
+      }
+      const end = Math.min(prev + step, n) - 1;
+      for (let i = prev; i <= end; i++) {
+        if (a[i] === x) { add('found', i, prev, end, 8, `a[${i}] = ${a[i]}: нашли`); return; }
+        add('chk', i, prev, end, 7, `a[${i}] = ${a[i]}, это не ${x}`);
+      }
+      add('none', -1, prev, end, 9, `В блоке числа ${x} нет`);
+    }
+  },
+  binary: {
+    title: 'Бинарный (нужен отсортированный массив)',
+    hint: 'Смотрим в середину и каждый раз отбрасываем половину. Нужен отсортированный массив.',
+    pre: true,
+    rows: [
+      ['function binary(a, x) {', 'def binary(a, x):', 'function binary($a, $x) {'],
+      ['  let lo = 0, hi = a.length - 1;', '    lo, hi = 0, len(a) - 1', '  $lo = 0; $hi = count($a) - 1;'],
+      ['  while (lo <= hi) {', '    while lo <= hi:', '  while ($lo <= $hi) {'],
+      ['    const mid = Math.floor((lo + hi) / 2);', '        mid = (lo + hi) // 2', '    $mid = intdiv($lo + $hi, 2);'],
+      ['    if (a[mid] === x) return mid;', '        if a[mid] == x: return mid', '    if ($a[$mid] === $x) return $mid;'],
+      ['    if (a[mid] < x) lo = mid + 1;', '        if a[mid] < x: lo = mid + 1', '    if ($a[$mid] < $x) $lo = $mid + 1;'],
+      ['    else hi = mid - 1;', '        else: hi = mid - 1', '    else $hi = $mid - 1;'],
+      ['  }', null, '  }'],
+      ['  return -1;', '    return -1', '  return -1;'],
+      ['}', null, '}']
+    ],
+    run(a, x, add) {
+      let lo = 0, hi = a.length - 1;
+      add('start', -1, lo, hi, 1, 'Массив отсортирован: это обязательное условие. Границы: весь массив');
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        add('chk', mid, lo, hi, 3, `Берём середину: a[${mid}] = ${a[mid]}`);
+        if (a[mid] === x) { add('found', mid, lo, hi, 4, `${a[mid]} = ${x}: нашли`); return; }
+        if (a[mid] < x) { lo = mid + 1; add('chk', -1, lo, hi, 5, `${a[mid]} < ${x}: ищем правее, левую часть отбрасываем`); }
+        else { hi = mid - 1; add('chk', -1, lo, hi, 6, `${a[mid]} > ${x}: ищем левее, правую часть отбрасываем`); }
+      }
+      add('none', -1, lo, hi, 8, `Область поиска пуста: числа ${x} нет в массиве`);
+    }
+  },
+  interpolation: {
+    title: 'Интерполяционный поиск',
+    hint: 'Позицию угадываем по значению числа, как ищут слово в словаре. Быстрее всего на равномерных данных.',
+    pre: true,
+    rows: [
+      ['function interpolation(a, x) {', 'def interpolation(a, x):', 'function interpolation($a, $x) {'],
+      ['  let lo = 0, hi = a.length - 1;', '    lo, hi = 0, len(a) - 1', '  $lo = 0; $hi = count($a) - 1;'],
+      ['  while (lo <= hi && x >= a[lo] && x <= a[hi]) {', '    while lo <= hi and a[lo] <= x <= a[hi]:', '  while ($lo <= $hi && $x >= $a[$lo] && $x <= $a[$hi]) {'],
+      ['    if (lo === hi) return a[lo] === x ? lo : -1;', '        if lo == hi: return lo if a[lo] == x else -1', '    if ($lo === $hi) return $a[$lo] === $x ? $lo : -1;'],
+      ['    const pos = lo + Math.floor((x - a[lo]) * (hi - lo) / (a[hi] - a[lo]));', '        pos = lo + (x - a[lo]) * (hi - lo) // (a[hi] - a[lo])', '    $pos = $lo + intdiv(($x - $a[$lo]) * ($hi - $lo), $a[$hi] - $a[$lo]);'],
+      ['    if (a[pos] === x) return pos;', '        if a[pos] == x: return pos', '    if ($a[$pos] === $x) return $pos;'],
+      ['    if (a[pos] < x) lo = pos + 1;', '        if a[pos] < x: lo = pos + 1', '    if ($a[$pos] < $x) $lo = $pos + 1;'],
+      ['    else hi = pos - 1;', '        else: hi = pos - 1', '    else $hi = $pos - 1;'],
+      ['  }', null, '  }'],
+      ['  return -1;', '    return -1', '  return -1;'],
+      ['}', null, '}']
+    ],
+    run(a, x, add) {
+      let lo = 0, hi = a.length - 1;
+      add('start', -1, lo, hi, 1, 'Массив отсортирован: позицию угадываем по значению, а не берём середину');
+      while (lo <= hi && x >= a[lo] && x <= a[hi]) {
+        if (lo === hi) {
+          add('chk', lo, lo, hi, 3, `Остался один элемент: a[${lo}] = ${a[lo]}`, 'pos');
+          if (a[lo] === x) add('found', lo, lo, hi, 3, `${a[lo]} = ${x}: нашли`);
+          else add('none', -1, lo, hi, 3, `Это не ${x}: числа нет в массиве`);
+          return;
+        }
+        const pos = lo + Math.floor((x - a[lo]) * (hi - lo) / (a[hi] - a[lo]));
+        add('chk', pos, lo, hi, 4, `Оцениваем позицию по значению: pos = ${pos}, a[${pos}] = ${a[pos]}`, 'pos');
+        if (a[pos] === x) { add('found', pos, lo, hi, 5, `${a[pos]} = ${x}: нашли`); return; }
+        if (a[pos] < x) { lo = pos + 1; add('chk', -1, lo, hi, 6, `${a[pos]} < ${x}: ищем правее`); }
+        else { hi = pos - 1; add('chk', -1, lo, hi, 7, `${a[pos]} > ${x}: ищем левее`); }
+      }
+      add('none', -1, lo, hi, 9, `Числа ${x} нет в массиве`);
+    }
+  }
+};
+
+let arr = [];                                    // всегда по возрастанию: так работает и бинарный поиск
+
+function newArr() {
+  let v = 0;
+  arr = Array.from({ length: 15 }, () => (v += 1 + rnd(9)));
+  // в 4 случаях из 5 ищем число, которое есть в массиве
+  $('qx').value = rnd(5) ? arr[rnd(arr.length)] : arr[rnd(arr.length)] + 1;
+  buildFind();
+}
+
+function histFind(key) {
+  const x = +$('qx').value, hist = []; let n = 0;
+  FINDS[key].run(arr, x, (t, i, lo, hi, l, msg, mk) => {
+    if ((t === 'chk' && i >= 0) || (t === 'found' && !FINDS[key].pre)) n++;     // сколько элементов уже проверено
+    hist.push({ t, i, lo, hi, l, msg, mk, n, f: i >= 0 ? 200 + arr[i] * 6 : 0 });
+  });
+  return hist;
+}
+
+const cellsHtml = ev => {
+  const bin = ev.lo != null;
+  return arr.map((v, k) => {
+    const cls = ['cell'];
+    if (bin && (k < ev.lo || k > ev.hi)) cls.push('out');
+    if (k === ev.i) cls.push(ev.t === 'found' ? 'hit' : 'mid');
+    const tag = [bin && k === ev.lo ? 'lo' : '', k === ev.i && ev.t !== 'found' ? (ev.mk || (bin ? 'mid' : 'i')) : '',
+                 bin && k === ev.hi ? 'hi' : ''].filter(Boolean).join('/');
+    return `<div class="${cls.join(' ')}">${v}${tag ? `<small>${tag}</small>` : ''}</div>`;
+  }).join('');
+};
+
+const FIND_CX = { linear: 'O(n)', jump: 'O(√n)', binary: 'O(log n)', interpolation: 'O(log log n) на равномерных данных' };
+const FIND_CFG = {
+  name: 'search', ALGOS: FINDS, histOf: histFind, cx: FIND_CX,
+  body: e => `<div class="cells">${cellsHtml(e)}</div>`,
+  stats: e => `Проверено элементов: ${e.n}`,
+  legend: [['#ffd43b', 'проверяем сейчас'], ['#2b8a3e', 'нашли'], ['rgba(255,255,255,.25)', 'отброшено']],
+  hint: 'Массив всегда по возрастанию: бинарному поиску это обязательно. В массиве из миллиона чисел линейный поиск проверит до 1 000 000 элементов, прыжками около 2 000, бинарный не больше 20.'
+};
+const buildFind = () => buildAll(FIND_CFG);
+
+$('qx').oninput = buildFind;
+$('qnew').onclick = newArr;
+TABS.search = { cfg: FIND_CFG, init: newArr, rebuild: buildFind };
+</script>
+<script>
+'use strict';
+/* Вкладка «Графы»: поиск пути на сетке. Клетка = число r * COLS + c.
+   События: open (клетка попала в очередь/стек), visit (клетку взяли), back (тупик), found (путь), none. */
+const COLS = 24, ROWS = 14, N = COLS * ROWS;
+const START = 7 * COLS + 3, GOAL = 7 * COLS + 20;
+const rc = n => [Math.floor(n / COLS), n % COLS];
+const cname = n => `[${rc(n)[0]}, ${rc(n)[1]}]`;
+const wall = new Array(N).fill(false);
+let paint = null;
+
+function nbrs(n) {                          // соседи: вверх, вправо, вниз, влево
+  const [r, c] = rc(n), out = [];
+  if (r > 0) out.push(n - COLS);
+  if (c < COLS - 1) out.push(n + 1);
+  if (r < ROWS - 1) out.push(n + COLS);
+  if (c > 0) out.push(n - 1);
+  return out.filter(m => !wall[m]);
+}
+const pathTo = (par, n) => { const p = [n]; while (par[n] !== undefined) { n = par[n]; p.push(n); } return p.reverse(); };
+
+const GRAPHS = {
+  bfs: {
+    title: 'Обход в ширину (BFS)',
+    hint: 'Волна расходится от старта слоями. Первый найденный путь всегда самый короткий.',
+    rows: [
+      ['function bfs(start, goal) {', 'def bfs(start, goal):', 'function bfs($start, $goal) {'],
+      ['  const queue = [start], seen = new Set([start]);', '    queue, seen = deque([start]), {start}', '  $queue = [$start]; $seen = [$start => true];'],
+      ['  while (queue.length) {', '    while queue:', '  while ($queue) {'],
+      ['    const cur = queue.shift();', '        cur = queue.popleft()', '    $cur = array_shift($queue);'],
+      ['    if (cur === goal) return path(cur);', '        if cur == goal: return path(cur)', '    if ($cur === $goal) return path($cur);'],
+      ['    for (const nb of neighbors(cur))', '        for nb in neighbors(cur):', '    foreach (neighbors($cur) as $nb)'],
+      ['      if (!seen.has(nb)) { seen.add(nb); parent[nb] = cur; queue.push(nb); }', '            if nb not in seen: seen.add(nb); parent[nb] = cur; queue.append(nb)', '      if (!isset($seen[$nb])) { $seen[$nb] = true; $parent[$nb] = $cur; $queue[] = $nb; }'],
+      ['  }', null, '  }'],
+      ['  return null;', '    return None', '  return null;'],
+      ['}', null, '}']
+    ],
+    run(add) {
+      const q = [START], seen = new Set([START]), par = {};
+      add('open', START, 1, 'Кладём старт в очередь');
+      while (q.length) {
+        const cur = q.shift();
+        add('visit', cur, 3, `Берём из очереди клетку ${cname(cur)}`);
+        if (cur === GOAL) { add('found', cur, 4, 'Дошли до цели: путь найден', pathTo(par, cur)); return; }
+        for (const nb of nbrs(cur)) if (!seen.has(nb)) {
+          seen.add(nb); par[nb] = cur; q.push(nb);
+          add('open', nb, 6, `Добавляем в очередь соседа ${cname(nb)}`);
+        }
+      }
+      add('none', -1, 8, 'Очередь пуста: пути нет');
+    }
+  },
+
+  dfs: {
+    title: 'Обход в глубину (DFS, рекурсия)',
+    hint: 'Идём вглубь до тупика, потом возвращаемся. Путь находится, но обычно не самый короткий: сравните с BFS.',
+    rows: [
+      ['function dfs(cur) {', 'def dfs(cur):', 'function dfs($cur) {'],
+      [null, null, '  global $goal, $seen;'],
+      ['  if (cur === goal) return true;', '    if cur == goal: return True', '  if ($cur === $goal) return true;'],
+      ['  seen.add(cur);', '    seen.add(cur)', '  $seen[$cur] = true;'],
+      ['  for (const nb of neighbors(cur))', '    for nb in neighbors(cur):', '  foreach (neighbors($cur) as $nb)'],
+      ['    if (!seen.has(nb) && dfs(nb)) return true;', '        if nb not in seen and dfs(nb): return True', '    if (!isset($seen[$nb]) && dfs($nb)) return true;'],
+      ['  return false;', '    return False', '  return false;'],
+      ['}', null, '}']
+    ],
+    run(add) {
+      const seen = new Set(), stack = [];
+      function dfs(cur) {
+        stack.push(cur);
+        if (cur === GOAL) { add('found', cur, 2, 'Дошли до цели: путь найден', stack.slice()); return true; }
+        seen.add(cur);
+        add('visit', cur, 3, `Посещаем клетку ${cname(cur)}`);
+        for (const nb of nbrs(cur)) if (!seen.has(nb)) {
+          add('open', nb, 5, `Переходим в соседнюю клетку ${cname(nb)}`);
+          if (dfs(nb)) return true;
+        }
+        stack.pop();
+        add('back', cur, 6, `Тупик в ${cname(cur)}: возвращаемся назад`);
+        return false;
+      }
+      add('open', START, 0, 'Начинаем со старта');
+      if (!dfs(START)) add('none', -1, 6, 'Все пути перебраны: пути нет');
+    }
+  },
+
+  astar: {
+    title: 'Поиск пути A*',
+    hint: 'Как BFS, но первой берётся клетка с наименьшей оценкой g + h (пройдено + расстояние до цели). Посещает меньше клеток.',
+    rows: [
+      ['function astar(start, goal) {', 'def astar(start, goal):', 'function astar($start, $goal) {'],
+      ['  const open = [start]; g[start] = 0;', '    open_, g = [start], {start: 0}', '  $open = [$start]; $g = [$start => 0];'],
+      ['  while (open.length) {', '    while open_:', '  while ($open) {'],
+      ['    const cur = popMin(open, n => g[n] + h(n, goal));', '        cur = min(open_, key=lambda n: g[n] + h(n, goal)); open_.remove(cur)', '    $cur = popMin($open, fn($n) => $g[$n] + h($n, $goal));'],
+      ['    if (cur === goal) return path(cur);', '        if cur == goal: return path(cur)', '    if ($cur === $goal) return path($cur);'],
+      ['    for (const nb of neighbors(cur))', '        for nb in neighbors(cur):', '    foreach (neighbors($cur) as $nb)'],
+      ['      if (g[cur] + 1 < (g[nb] ?? Infinity)) { g[nb] = g[cur] + 1; parent[nb] = cur; open.push(nb); }', '            if g[cur] + 1 < g.get(nb, 1e9): g[nb] = g[cur] + 1; parent[nb] = cur; open_.append(nb)', '      if ($g[$cur] + 1 < ($g[$nb] ?? INF)) { $g[$nb] = $g[$cur] + 1; $parent[$nb] = $cur; $open[] = $nb; }'],
+      ['  }', null, '  }'],
+      ['  return null;', '    return None', '  return null;'],
+      ['}', null, '}']
+    ],
+    run(add) {
+      const [gr, gc] = rc(GOAL);
+      const h = n => Math.abs(rc(n)[0] - gr) + Math.abs(rc(n)[1] - gc);
+      const g = { [START]: 0 }, open = [START], par = {};
+      add('open', START, 1, 'Кладём старт в список кандидатов');
+      while (open.length) {
+        let k = 0;
+        open.forEach((n, i) => { if (g[n] + h(n) < g[open[k]] + h(open[k])) k = i; });
+        const cur = open.splice(k, 1)[0];
+        add('visit', cur, 3, `Берём клетку ${cname(cur)} с наименьшей оценкой f = ${g[cur]} + ${h(cur)} = ${g[cur] + h(cur)}`);
+        if (cur === GOAL) { add('found', cur, 4, 'Дошли до цели: путь найден', pathTo(par, cur)); return; }
+        for (const nb of nbrs(cur)) if (g[cur] + 1 < (g[nb] ?? Infinity)) {
+          g[nb] = g[cur] + 1; par[nb] = cur; open.push(nb);
+          add('open', nb, 6, `Сосед ${cname(nb)}: g = ${g[nb]}, h = ${h(nb)}`);
+        }
+      }
+      add('none', -1, 8, 'Кандидатов не осталось: пути нет');
+    }
+  }
+};
+
+// история одного алгоритма: в каждом событии снимок клеток (1 = в очереди, 2 = посещена) и найденный путь
+function histGraph(key) {
+  const st = new Uint8Array(N), hist = []; let path = [], seen = 0;
+  GRAPHS[key].run((t, cell, l, msg, p) => {
+    if (t === 'open') st[cell] = st[cell] || 1;
+    else if (t === 'visit') { st[cell] = 2; seen++; }
+    else if (t === 'found') path = p;
+    hist.push({ t, cell, l, msg, st: st.slice(), path, seen, f: cell >= 0 ? 200 + rc(cell)[1] * 20 : 0, err: t === 'none' });
+  });
+  return hist;
+}
+
+const gridCells = ev => {
+  const on = new Set(ev.path);
+  return Array.from({ length: N }, (_, n) => {
+    let c = 'g';
+    if (wall[n]) c += ' w';
+    else if (n === START) c += ' st';
+    else if (n === GOAL) c += ' gl';
+    else if (on.has(n)) c += ' p';
+    else if (ev.st[n] === 2) c += ' v';
+    else if (ev.st[n] === 1) c += ' o';
+    if (n === ev.cell && ev.t !== 'found') c += ' cu';
+    return `<div class="${c}" data-c="${n}"></div>`;
+  }).join('');
+};
+
+const GRAPH_CX = { bfs: 'O(V + E)', dfs: 'O(V + E)', astar: 'быстрее BFS при хорошей оценке' };
+const GRAPH_CFG = {
+  name: 'graph', ALGOS: GRAPHS, histOf: histGraph, cx: GRAPH_CX,
+  body: e => `<div class="grid">${gridCells(e)}</div>`,
+  stats: e => `Посещено клеток: ${e.seen}` + (e.path.length ? ` · Длина пути: ${e.path.length - 1} шагов` : '') + (e.t === 'none' ? ' · Пути нет' : ''),
+  legend: [['#4dabf7', 'старт'], ['#ff6b6b', 'цель'], ['#0b0c0f', 'стена'], ['rgba(255,212,59,.7)', 'в очереди'],
+           ['rgba(92,124,250,.8)', 'посещена'], ['#51cf66', 'путь']],
+  hint: 'Стены рисуются мышью на любой карте: нажмите на сетку и ведите, они появятся у всех алгоритмов. BFS и A* находят кратчайший путь, DFS обычно длиннее.'
+};
+const buildGraph = () => buildAll(GRAPH_CFG);
+
+// рисование стен: нажали на клетку и ведём
+const MAIN = document.querySelector('main');
+const cellOf = e => (e.target.dataset && e.target.dataset.c !== undefined ? +e.target.dataset.c : null);
+MAIN.onpointerdown = e => {
+  const c = cellOf(e);
+  if (E.tab !== 'graph' || c === null || c === START || c === GOAL) return;
+  e.target.releasePointerCapture?.(e.pointerId);
+  paint = !wall[c]; wall[c] = paint;
+  buildGraph();
+  e.preventDefault();
+};
+MAIN.onpointerover = e => {
+  const c = cellOf(e);
+  if (paint === null || c === null || c === START || c === GOAL || wall[c] === paint) return;
+  wall[c] = paint;
+  buildGraph();
+};
+addEventListener('pointerup', () => { paint = null; });
+
+$('gclear').onclick = () => { wall.fill(false); buildGraph(); };
+$('grandom').onclick = () => {
+  for (let n = 0; n < N; n++) wall[n] = n !== START && n !== GOAL && Math.random() < 0.28;
+  buildGraph();
+};
+TABS.graph = { cfg: GRAPH_CFG, init: buildGraph, rebuild: buildGraph };
+</script>
 <script>openTab(location.hash.slice(1));</script>
 </body>
 </html>
