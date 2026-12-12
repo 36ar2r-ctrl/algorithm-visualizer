@@ -72,6 +72,8 @@ main { padding: 12px 16px 28px; }
 .cvs, .cod { min-width: 0; }
 .empty { padding: 20px; color: var(--muted); text-align: center; }
 
+.langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+.ln { margin: 0 0 2px 2px; color: var(--muted); font-size: 11px; }
 .blk { padding: 4px 0; overflow-x: auto; background: var(--bg); border-radius: 6px; font: 12.5px/1.55 ui-monospace, Menlo, Consolas, monospace; }
 .line { white-space: pre; border-left: 3px solid transparent; padding-right: 12px; }
 .line i { display: inline-block; width: 30px; margin-right: 10px; text-align: right; color: #5b6372; font-style: normal; }
@@ -194,7 +196,7 @@ svg line { stroke: var(--line); stroke-width: 1.5; }
   </div>
 
   <div id="show">
-    <div class="sg"><span class="sl">Язык кода</span><div id="langs" class="seg"></div></div>
+    <div class="sg"><span class="sl">Языки кода</span><div id="langs" class="seg"></div></div>
     <div class="sg">
       <span class="sl" id="algoLabel">Алгоритмы</span>
       <div id="algos" class="chips"></div>
@@ -260,9 +262,14 @@ const TABS = {};                   // имя вкладки -> { init, rebuild, 
 let actx = null;
 
 /* ---------- сохранённые настройки: язык и что показывать ---------- */
-const PREF = { lang: 0, rec: { cv: true, cd: true }, view: {} };
+const PREF = { langs: null, rec: { cv: true, cd: true }, view: {} };
 try { Object.assign(PREF, JSON.parse(localStorage.getItem('algoviz') || '{}')); } catch (e) {}
-if (!(PREF.lang >= 0 && PREF.lang < LANGS.length)) PREF.lang = 0;
+if (!Array.isArray(PREF.langs) || PREF.langs.length !== LANGS.length) {      // первый запуск или прежняя настройка «один язык»
+  const one = PREF.lang >= 0 && PREF.lang < LANGS.length ? PREF.lang : 0;
+  PREF.langs = LANGS.map((_, i) => i === one);
+}
+PREF.langs = PREF.langs.map(Boolean);
+delete PREF.lang;
 const savePref = () => { try { localStorage.setItem('algoviz', JSON.stringify(PREF)); } catch (e) {} };
 
 /* ---------- звук ---------- */
@@ -276,11 +283,16 @@ function beep(freq) {
   o.start(); o.stop(actx.currentTime + 0.08);
 }
 
-/* ---------- код выбранного языка, подсвечена строка l ---------- */
+/* ---------- код на включённых языках, в каждом подсвечена строка l ---------- */
 function codeBlock(rows, l) {
-  let k = 0;
-  return '<div class="blk">' + rows.map((r, n) => r[PREF.lang] == null ? '' :
-    `<div class="line${n === l ? ' on' : ''}"><i>${++k}</i>${esc(r[PREF.lang])}</div>`).join('') + '</div>';
+  const on = LANGS.map((name, L) => [name, L]).filter(([, L]) => PREF.langs[L]);
+  if (!on.length) return '<p class="empty">Нажмите кнопку языка сверху, чтобы показать код.</p>';
+  return '<div class="langs">' + on.map(([name, L]) => {
+    let k = 0;
+    const lines = rows.map((r, n) => r[L] == null ? '' :
+      `<div class="line${n === l ? ' on' : ''}"><i>${++k}</i>${esc(r[L])}</div>`).join('');
+    return `<div class="lb"><div class="ln">${name}</div><div class="blk">${lines}</div></div>`;
+  }).join('') + '</div>';
 }
 
 /* ---------- шаги ---------- */
@@ -340,7 +352,7 @@ function viewOf(T) {                               // что показыват�
 }
 
 function paintShow() {
-  $('langs').innerHTML = LANGS.map((n, i) => tg(n, i === PREF.lang, `data-lang="${i}"`)).join('');
+  $('langs').innerHTML = LANGS.map((n, i) => tg(n, PREF.langs[i], `data-lang="${i}"`)).join('');
   const T = TABS[E.tab].cfg;
   $('algoLabel').textContent = T ? 'Алгоритмы' : 'Показывать';
   $('quick').hidden = !T;
@@ -358,8 +370,8 @@ function applyView() {                             // набор окон изм
   go(i, true);
 }
 
-function setLang(i) {
-  PREF.lang = i; savePref(); paintShow();
+function toggleLang(i) {                          // язык включается и выключается; можно показывать несколько сразу
+  PREF.langs[i] = !PREF.langs[i]; savePref(); paintShow();
   if (E.hist.length) go(E.i, true);
 }
 
@@ -367,7 +379,7 @@ $('show').addEventListener('click', e => {
   const b = e.target.closest('button.tg');
   if (!b) return;
   const d = b.dataset;
-  if (d.lang !== undefined) return setLang(+d.lang);          // язык: нажата только одна, остальные отжимаются
+  if (d.lang !== undefined) return toggleLang(+d.lang);
   if (d.rec) { PREF.rec[d.rec] = !PREF.rec[d.rec]; savePref(); applyRec(); paintShow(); return; }
   const v = viewOf(TABS[E.tab].cfg);
   v[d.w][d.k] = !v[d.w][d.k];
@@ -1338,7 +1350,7 @@ const FINDS = {
     }
   },
   binary: {
-    title: 'Бинарный (нужен отсортированный массив)',
+    title: 'Бинарный',
     hint: 'Смотрим в середину и каждый раз отбрасываем половину. Нужен отсортированный массив.',
     pre: true,
     rows: [
