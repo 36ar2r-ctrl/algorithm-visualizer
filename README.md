@@ -4,11 +4,11 @@
 
 **Демо:** https://36ar2r-ctrl.github.io/algorithm-visualizer/
 
-<img width="1891" height="862" alt="Screenshot From 2026-12-12 07-54-14" src="https://github.com/user-attachments/assets/8092e881-33a3-48a5-90e0-00cb7a75dce6" />
-<img width="1891" height="862" alt="Screenshot From 2026-12-12 07-53-58" src="https://github.com/user-attachments/assets/78d3bbcc-9f8e-4ade-aa18-d35955ea3d6c" />
-<img width="1891" height="862" alt="Screenshot From 2026-12-12 07-53-30" src="https://github.com/user-attachments/assets/38505fed-0e2f-4059-9d7f-95a94427d77d" />
 <img width="1891" height="862" alt="Screenshot From 2026-12-12 07-52-51" src="https://github.com/user-attachments/assets/cd36c02a-d0d5-4b89-be13-a96f91357ab7" />
 <img width="1891" height="862" alt="Screenshot From 2026-12-12 07-52-26" src="https://github.com/user-attachments/assets/ef267486-d0d7-415a-a88b-72addf564652" />
+<img width="1891" height="862" alt="Screenshot From 2026-12-12 07-53-30" src="https://github.com/user-attachments/assets/38505fed-0e2f-4059-9d7f-95a94427d77d" />
+<img width="1891" height="862" alt="Screenshot From 2026-12-12 07-53-58" src="https://github.com/user-attachments/assets/78d3bbcc-9f8e-4ade-aa18-d35955ea3d6c" />
+<img width="1891" height="862" alt="Screenshot From 2026-12-12 07-54-14" src="https://github.com/user-attachments/assets/8092e881-33a3-48a5-90e0-00cb7a75dce6" />
 
 ## Что внутри
 
